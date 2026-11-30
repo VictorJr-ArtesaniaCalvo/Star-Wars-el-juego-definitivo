@@ -184,7 +184,13 @@ export class ShipSounds {
   setArena(on: boolean) {
     if (on === this.arena) return;
     this.arena = on;
-    if (on) { this.setEngine(null); this.nextArenaShot = (this.ctx?.currentTime ?? 0) + rnd(4, 9); }
+    if (on) {
+      this.setEngine(null);
+      this.nextArenaShot = (this.ctx?.currentTime ?? 0) + rnd(4, 9);
+      // en la arena no hay motores: se suelta su audio (unos 5 MB de memoria; para volver al cañón el juego se recarga)
+      const motores = this.lines.venator?.motores;
+      if (motores?.length) { window.setTimeout(() => { for (const n of motores) this.clips.delete(n); }, 6000); this.lines.venator.motores = []; }
+    }
   }
 
   /** Cada fotograma en la arena (dispara de vez en cuando, desde el sur o el norte, muy alto). */

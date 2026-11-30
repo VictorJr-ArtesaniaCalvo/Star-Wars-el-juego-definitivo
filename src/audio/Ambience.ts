@@ -11,6 +11,10 @@ import { MIX_VIENTO } from './mix';
 //    también con igual potencia. Nunca hay silencio entre uno y otro.
 //  · Las ráfagas conservan su subida y su bajada y suenan por encima; su golpe más fuerte coincide con la ráfaga de polvo que se ve.
 // Todo pasa por el volumen general del juego (Howler): se calla en pausa y respeta el volumen de efectos.
+//
+// MEMORIA (en el iPhone, si falta memoria se cierra la web): solo se cargan los audios de la zona en la que estás. Al empezar, los del
+// cañón; los de la arena, al empezar el paso a la arena (o al llegar a ella), y los del cañón se sueltan en cuanto se deja de oírlos.
+// Mientras se cargan los nuevos sigue sonando lo de antes: nunca hay hueco.
 
 export type AmbScene = 'canyon' | 'tunnel' | 'arena';
 
@@ -30,6 +34,17 @@ const CROSS = 2.5;
 const SCENE_FADE = 3;
 /** Cuánto sube el fondo mientras sopla una ráfaga (0,25 = un 25 %). */
 const SWELL = 0.25;
+/** Grupo de ráfagas de cada escena. */
+const GUSTS: Partial<Record<AmbScene, string>> = { canyon: 'amb_canon_rafaga', arena: 'amb_arena_rafaga' };
+/** Grupos de audios que necesita una escena (el túnel lleva ya los de la arena, que viene justo después). */
+const groupsOf = (scene: AmbScene): string[] => {
+  const g = new Set<string>();
+  for (const s of SCENES[scene]) { g.add(s.grupo); if (s.respaldo) g.add(s.respaldo); }
+  const gust = GUSTS[scene];
+  if (gust) g.add(gust);
+  if (scene === 'tunnel') for (const x of groupsOf('arena')) g.add(x);
+  return [...g];
+};
 
 interface Info { tipo: 'fondo' | 'rafaga'; grupo: string; dura: number; golpe?: number }
 interface Clip { name: string; buf: AudioBuffer; golpe: number }
@@ -62,6 +77,10 @@ export class Ambience {
   private lastGust = '';
   private enabled = true;
   private swell = 0;
+  private base = '';
+  private info: Record<string, Info> = {};
+  private loads = new Map<string, Promise<void>>(); // grupos cargados o cargándose
+  private wanted: AmbScene | null = null; // escena pedida que aún se está cargando
   ready = false;
   /** Solo para pruebas: qué ha sonado. */
   played: Record<string, number> = {};
@@ -78,20 +97,46 @@ export class Ambience {
     this.gustOut = ctx.createGain();
     this.gustOut.gain.value = GUST_LEVEL;
     this.gustOut.connect(Howler.masterGain);
+    this.base = base;
     try {
-      const info = (await (await fetch(`${base}audio/ambiente/ambiente.json`)).json()) as Record<string, Info>;
-      await Promise.all(Object.entries(info).map(async ([name, it]) => {
-        const data = await (await fetch(`${base}audio/ambiente/${name}.mp3`)).arrayBuffer();
-        const buf = await ctx.decodeAudioData(data);
-        const list = this.clips.get(it.grupo) ?? [];
-        list.push({ name, buf, golpe: it.golpe ?? 0 });
-        this.clips.set(it.grupo, list);
-      }));
+      this.info = (await (await fetch(`${base}audio/ambiente/ambiente.json`)).json()) as Record<string, Info>;
+      await this.loadGroups(groupsOf('canyon')); // se empieza siempre en el cañón (la arena se carga al ir hacia ella)
       this.ready = true;
     } catch (e) {
       console.warn('No se pudo cargar el ambiente nuevo; queda el de antes.', e);
     }
     this.timer = window.setInterval(() => this.pump(), 250);
+  }
+
+  /** Descarga los audios de esos grupos (los que ya están o se están cargando no se repiten). */
+  private loadGroups(groups: string[]): Promise<void> {
+    const ctx = this.ctx!;
+    return Promise.all(groups.map((g) => {
+      let p = this.loads.get(g);
+      if (!p) {
+        p = Promise.all(Object.entries(this.info).filter(([, it]) => it.grupo === g).map(async ([name, it]) => {
+          const data = await (await fetch(`${this.base}audio/ambiente/${name}.mp3`)).arrayBuffer();
+          const buf = await ctx.decodeAudioData(data);
+          if (!this.loads.has(g)) return; // se soltó mientras se cargaba
+          const list = this.clips.get(g) ?? [];
+          list.push({ name, buf, golpe: it.golpe ?? 0 });
+          this.clips.set(g, list);
+        })).then(() => undefined, (e) => { console.warn(`No se pudo cargar el ambiente «${g}»`, e); });
+        this.loads.set(g, p);
+      }
+      return p;
+    })).then(() => undefined);
+  }
+
+  /** Empieza a cargar ya los audios de una escena que viene (para que estén listos al llegar). */
+  prefetch(scene: AmbScene) { if (this.ctx && this.ready) void this.loadGroups(groupsOf(scene)); }
+
+  /** Suelta los audios que no necesita la escena actual (libera memoria). */
+  private release() {
+    if (!this.scene) return;
+    const keep = new Set(groupsOf(this.scene));
+    if (this.wanted) for (const g of groupsOf(this.wanted)) keep.add(g);
+    for (const g of [...this.loads.keys()]) if (!keep.has(g)) { this.loads.delete(g); this.clips.delete(g); }
   }
 
   /** ¿Hay ráfagas grabadas para esta escena? (si no, suena la generada de antes) */
@@ -114,7 +159,18 @@ export class Ambience {
 
   /** Cambia de escena con fundido cruzado (la primera vez, entra con un fundido suave desde el silencio). */
   setScene(scene: AmbScene) {
-    if (scene === this.scene || !this.ready || !this.ctx) return;
+    if (scene === this.scene || scene === this.wanted || !this.ready || !this.ctx) return;
+    // si sus audios aún no están, se cargan y mientras tanto sigue sonando lo de antes
+    this.wanted = scene;
+    void this.loadGroups(groupsOf(scene)).then(() => {
+      if (this.wanted !== scene) return;
+      this.wanted = null;
+      this.applyScene(scene);
+    });
+  }
+
+  private applyScene(scene: AmbScene) {
+    if (scene === this.scene || !this.ctx) return;
     const ctx = this.ctx, t = ctx.currentTime + 0.05;
     const first = this.scene === null;
     // lo que sonaba se va apagando (igual potencia) y deja de repetirse
@@ -142,6 +198,8 @@ export class Ambience {
       this.beds.set(`${scene}:${grupo}`, bed);
       this.startPass(bed, t, false); // empieza ya a volumen completo: el fundido lo hace `gain`
     }
+    // lo de la escena anterior se suelta cuando ya ha dejado de sonar
+    window.setTimeout(() => this.release(), (SCENE_FADE + 0.5) * 1000);
   }
 
   /** Una pasada de un fondo: entra cruzándose con la anterior (si la hay) y se programa la siguiente CROSS s antes de que acabe. */

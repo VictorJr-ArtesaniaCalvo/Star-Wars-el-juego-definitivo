@@ -15,11 +15,13 @@ const LAAT = {
 };
 const buffers: Partial<Record<'pasada' | 'interior', AudioBuffer>> = {};
 
+let laatBase = '';
 /** Descarga los sonidos de la cañonera (si fallan, se usa el motor generado de antes). */
-export async function loadLaatSounds(base: string) {
+export async function loadLaatSounds(base: string, which: Array<'pasada' | 'interior'> = ['pasada', 'interior']) {
   const ctx = Howler.ctx;
+  laatBase = base;
   if (!ctx) return;
-  await Promise.all((['pasada', 'interior'] as const).map(async (k) => {
+  await Promise.all(which.map(async (k) => {
     try {
       const r = await fetch(`${base}audio/${LAAT[k].file}`);
       if (!r.ok) throw new Error(String(r.status));
@@ -28,6 +30,12 @@ export async function loadLaatSounds(base: string) {
   }));
 }
 export const laatPeak = () => LAAT.pasada.pico;
+/**
+ * El interior de la cañonera solo suena en la cinemática inicial: al acabarla se suelta (ocupa unos 10 MB de memoria) y, si se vuelve
+ * a ver, se carga otra vez.
+ */
+export function releaseLaatInterior() { delete buffers.interior; }
+export function ensureLaatInterior() { if (!buffers.interior && laatBase) void loadLaatSounds(laatBase, ['interior']); }
 
 export class CineSounds {
   private noise: AudioBuffer | null = null;

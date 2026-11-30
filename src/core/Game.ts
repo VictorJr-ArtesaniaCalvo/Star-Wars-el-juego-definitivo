@@ -46,7 +46,7 @@ import { COMANDO } from '../cinematic/script';
 import { currentZone, groundHeight, setZone } from '../world/zone';
 import { addArenaPhysics, ArenaPrep } from '../world/arena/ArenaWorld';
 import { ArenaCinematic } from '../cinematic/ArenaCinematic';
-import { loadLaatSounds } from '../audio/CineSounds';
+import { ensureLaatInterior, loadLaatSounds, releaseLaatInterior } from '../audio/CineSounds';
 import { buildCave, CUEVA } from '../world/cave';
 import { ARENA_B, ARENA_ENTRY, ARENA_ROUND, ARENA_SUN } from '../world/arena/layout';
 
@@ -401,8 +401,9 @@ export class Game {
     this.gameOver.hide();
     this.hud.setTestTag(this.testMode);
     this.hud.setHealth(p.health);
-    // JUGAR en la pantalla principal empieza siempre con la cinemática (se puede omitir); reintentar, no
-    const wantCine = cineShot !== undefined || (fromMenu && !this.testMode);
+    // JUGAR en la pantalla principal empieza siempre con la cinemática (se puede omitir), también con «Invencible» encendido;
+    // reintentar, no, y tampoco si en el menú de pruebas se ha elegido una ronda mayor que la 1 (se va directo a esa ronda)
+    const wantCine = cineShot !== undefined || (fromMenu && s.testRound <= 1);
     if (wantCine) {
       this.beginCinematic(cineShot ?? 0);
       return;
@@ -497,6 +498,7 @@ export class Game {
     this.viewModel.lowerNow();
     this.audio.start();
     if (!this.arenaPrep && currentZone() === 'canyon') this.arenaPrep = new ArenaPrep();
+    this.audio.prefetchAmbience('arena'); // los audios de la arena se van cargando ya
     this.cine2.start(shot);
     this.dirty = true;
   }
@@ -564,6 +566,7 @@ export class Game {
    * de la arena; en negro se borra el cañón y se monta la arena; entras por la puerta sur con la vida y las granadas repuestas.
    */
   private enterArena(round: number) {
+    this.audio.prefetchAmbience('arena');
     if (currentZone() === 'arena') return;
     this.mode = 'transition';
     this.input.touch?.reset();
@@ -691,12 +694,14 @@ export class Game {
     this.audio.start(); // tras el toque en JUGAR: iOS ya deja sonar
     this.audio.startMusic();
     this.activeCine = 'intro';
+    ensureLaatInterior(); // por si se soltó al acabar una cinemática anterior
     this.cine.start(shot);
     this.dirty = true;
   }
 
   /** Fin de la cinemática (o se ha omitido): el comando ya está de pie y empieza la ronda en primera persona desde su sitio. */
   private endCinematic() {
+    releaseLaatInterior(); // ya no hace falta: se libera memoria
     this.localPlayer.teleport(COMANDO.x, COMANDO.z);
     this.yaw = 0; // mirando al norte, por donde venían los droides
     this.pitch = -0.03;

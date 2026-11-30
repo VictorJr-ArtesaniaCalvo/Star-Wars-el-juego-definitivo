@@ -310,6 +310,9 @@ export class AudioEngine {
     if (this.started) this.ambience.setScene(s);
   }
 
+  /** Empieza a cargar los audios de ambiente de una escena que viene. */
+  prefetchAmbience(s: AmbScene) { this.ambience.prefetch(s); }
+
   /** Modo de pruebas: ambiente nuevo (audios de Víctor) o el de antes (generado). */
   setNewAmbience(on: boolean) { this.ambience.setEnabled(on); }
 
