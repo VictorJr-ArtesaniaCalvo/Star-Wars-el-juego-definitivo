@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader, releaseModel } from '../core/gltf';
 import { Builder, place } from './builder';
 import { boulderGeometry } from './rocks';
 import { SoftPoints, SPRITES } from './crashFx';
@@ -17,9 +17,12 @@ import type { Quality } from '../core/Settings';
 
 let model: THREE.Object3D | null = null;
 /** Descarga el modelo del crucero. Si falla, no se pone (el surco y la arena sí). */
+/** Al pasar a la arena: el modelo original del crucero se borra del todo (formas y texturas); allí no se ve. */
+export function releaseConsular() { if (model) { releaseModel(model); model = null; } }
+
 export async function loadConsular(base: string) {
   try {
-    model = (await new GLTFLoader().loadAsync(`${base}models/consular.glb`)).scene;
+    model = (await gltfLoader().loadAsync(`${base}models/consular.glb`)).scene;
   } catch (e) {
     console.warn('No se pudo cargar el crucero consular.', e);
     model = null;

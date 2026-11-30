@@ -189,11 +189,21 @@ export class Game {
   private builtWallDetail = true; // con qué forma de paredes se construyó el escenario (baja = recta)
   private lastQuality: Quality | null = null;
   private dirty = true; // hay que volver a dibujar aunque esté en pausa
+  private gpuLost = false; // Safari ha vaciado la memoria del dibujo (el juego espera quieto)
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // bordes suaves en las sombras (Alta y Ultra)
+    // En el iPhone, si falta memoria gráfica, Safari puede vaciar la memoria del dibujo («contexto perdido»). Mientras tanto la
+    // imagen se queda quieta: el juego se para sin menú (nadie se mueve ni te dispara; la cinemática espera) y, cuando Safari la
+    // devuelve, se vuelven a subir todas las texturas y materiales (para que nada se quede negro) y todo sigue solo.
+    canvas.addEventListener('webglcontextlost', () => {
+      console.warn('Memoria del dibujo perdida (Safari): el juego espera.');
+      this.gpuLost = true;
+      if (this.mode === 'cinematic') (this.activeCine === 'arena' ? this.cine2 : this.cine).hold(true);
+    });
+    canvas.addEventListener('webglcontextrestored', () => this.refreshGpu());
     this.camera.rotation.order = 'YXZ';
 
     this.input = new InputManager(canvas, document.getElementById('touch')!);
@@ -917,6 +927,23 @@ export class Game {
     if (!this.input.hasTouch && !this.tuner.open) this.lockPointer();
   }
 
+  /** Tras recuperar la memoria del dibujo: todas las texturas y materiales se vuelven a preparar y subir. */
+  private refreshGpu() {
+    let n = 0;
+    const seen = new Set<THREE.Texture>();
+    for (const sc of [this.scene, this.viewModel?.scene]) sc?.traverse((o) => {
+      const mats = (o as THREE.Mesh).material;
+      for (const m of (Array.isArray(mats) ? mats : mats ? [mats] : []) as THREE.Material[]) {
+        m.needsUpdate = true;
+        for (const v of Object.values(m)) if (v instanceof THREE.Texture && !seen.has(v)) { seen.add(v); v.needsUpdate = true; n++; }
+      }
+    });
+    console.info(`Memoria del dibujo recuperada: ${n} texturas vueltas a subir.`);
+    this.dirty = true;
+    this.gpuLost = false; // la partida sigue sola
+    if (this.mode === 'cinematic' && !document.hidden) (this.activeCine === 'arena' ? this.cine2 : this.cine).hold(false); // y la cinemática
+  }
+
   private pause() {
     if (this.mode === 'cinematic') { (this.activeCine === 'arena' ? this.cine2 : this.cine).hold(true); this.audio.suspend(); return; }
     if (this.mode === 'transition') return;
@@ -933,6 +960,7 @@ export class Game {
     requestAnimationFrame((n) => this.frame(n));
     const dt = Math.min(0.1, (t - this.last) / 1000 || 0);
     this.last = t;
+    if (this.gpuLost) return; // Safari ha vaciado la memoria del dibujo: todo espera quieto hasta que la devuelva
 
     const inp = this.input.poll(dt, this.settings.data.sensitivity);
     // naves del cielo: motores de la Venator desde la nave (en el cañón); en la arena, disparos lejanos de vez en cuando

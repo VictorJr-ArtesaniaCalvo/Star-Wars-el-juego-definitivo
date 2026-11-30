@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from '../core/gltf';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildArms, type ArmsVariant } from './arms';
 import { commandoModelReady, createFirstPersonArms, FP_GRENADE, FP_STATE, grenadeOffset, type FirstPersonArms, type FreePose, type LeftFree } from '../player/commandoModel';
@@ -28,7 +28,7 @@ export const HIP = { x: 0.26, y: -0.184, z: -0.624, scale: 0.905, adsLift: 0.102
 export async function loadBlasterModel(url: string): Promise<boolean> {
   const old = loadOldBlaster(url); // el E-5 se carga siempre (respaldo del jugador y arma del clon normal de la cinemática)
   try {
-    const gltf = await new GLTFLoader().loadAsync(url.replace(/[^/]*$/, '') + 'dc17m.glb');
+    const gltf = await gltfLoader().loadAsync(url.replace(/[^/]*$/, '') + 'dc17m.glb');
     gltf.scene.updateMatrixWorld(true);
     const geos: THREE.BufferGeometry[] = [];
     let map: THREE.Texture | null = null;
@@ -76,7 +76,7 @@ export async function loadBlasterModel(url: string): Promise<boolean> {
  *  Leoskateman, CC-BY 4.0, ver CRÉDITOS.md; hecho con tools/convert-ship.mjs, 10 cm). Si no carga, la esfera de antes. */
 let detonatorModel: THREE.Object3D | null = null;
 export async function loadDetonatorModel(url: string) {
-  try { detonatorModel = (await new GLTFLoader().loadAsync(url)).scene; } catch (e) { console.warn('no se pudo cargar el detonador térmico', e); }
+  try { detonatorModel = (await gltfLoader().loadAsync(url)).scene; } catch (e) { console.warn('no se pudo cargar el detonador térmico', e); }
 }
 /** Solo si faltan los brazos del comando (la granada flota en pantalla): giro (rad) para que el panel de luces mire a la cámara. */
 export const DETONATOR_HOLD = { yaw: -Math.PI / 2 + 0.05, pitch: 0.2, roll: 0 };

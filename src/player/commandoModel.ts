@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from '../core/gltf';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { withLightFloor } from '../world/lightFill';
 
@@ -18,7 +18,7 @@ const models: Partial<Record<TrooperModel, { scene: THREE.Object3D; restHeight: 
 /** Descarga un modelo. Si falla, la cinemática usa las figuras provisionales de formas sencillas (y el jugador, los brazos de antes). */
 export async function loadTrooperModel(id: TrooperModel, url: string): Promise<boolean> {
   try {
-    const scene = url.endsWith('.fbx') ? await loadFbxWithTextures(url) : (await new GLTFLoader().loadAsync(url)).scene;
+    const scene = url.endsWith('.fbx') ? await loadFbxWithTextures(url) : (await gltfLoader().loadAsync(url)).scene;
     scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;

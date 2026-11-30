@@ -11,11 +11,11 @@ import { buildRocks } from './rocks';
 import { buildCaveWorld } from './cave';
 import { buildSky, SUN_DIR } from './sky';
 import { cruiserSiteOn, setWorldBump, setWorldRich } from './materials';
-import { SkyLife } from './skyLife';
+import { SkyLife, releaseCapitalShips } from './skyLife';
 import { buildTerrain, CRASH, paintRock, terrainHeight, wallDetailOn } from './terrain';
 import { WallBlocks } from './wallBlocks';
 import { Wreckage } from './wreckage';
-import { buildCruiserSite, CruiserFx, CRUISER_FIRES } from './consular';
+import { buildCruiserSite, CruiserFx, CRUISER_FIRES, releaseConsular } from './consular';
 import { Landmarks } from './landmarks';
 import { buildContactDecals } from './contact';
 import { setDroidMetal } from '../enemies/droidWear';
@@ -31,7 +31,7 @@ export class World {
   private skyMat: THREE.ShaderMaterial;
   private atmosphere: Atmosphere;
   private air: DesertAir;
-  private skyLife: SkyLife;
+  private skyLife: SkyLife | null;
   private crashFx: CrashFx | null = null;
   private scatter: Scatter;
   private ledges: Ledges;
@@ -112,6 +112,9 @@ export class World {
     for (const h of this.canyonColliders) { const c = physics.getCollider(h); if (c) physics.removeCollider(c, false); }
     this.canyonBodies = [];
     this.canyonColliders = [];
+    this.skyLife = null; // naves, disparos del cielo y geonosianos voladores: ya no quedan referencias
+    releaseCapitalShips(); // las naves grandes del cielo: en la arena no se ven (sus disparos lejanos sí se oyen)
+    releaseConsular(); // el crucero estrellado
     this.crashFx = null;
     this.cruiserFx = null;
     cruiserSiteOn.value = 0; // en la arena no hay crucero: la neblina vuelve a ser la de siempre
@@ -119,7 +122,7 @@ export class World {
   }
 
   /** Dónde está la Venator (para el sonido de sus motores); null en la arena (allí no hay naves). */
-  venatorPosition() { return this.canyon ? this.skyLife.venatorPosition() : null; }
+  venatorPosition() { return this.canyon ? this.skyLife?.venatorPosition() ?? null : null; }
 
   /** Fuerza de la ráfaga de viento y arena (0 a 1), en el cañón y en la arena. */
   get gust() { return this.air.gust; }
@@ -157,7 +160,7 @@ export class World {
     this.air.tick(dt);
     if (!this.canyon) return;
     this.atmosphere.tick(dt);
-    this.skyLife.update(dt);
+    this.skyLife?.update(dt);
     this.crashFx?.tick(dt);
     this.cruiserFx?.tick(dt);
     this.landmarks.update(dt);

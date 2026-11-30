@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader, releaseModel } from '../core/gltf';
 import { glowTexture } from './atmosphere';
 import { makeRng } from './terrain';
 
@@ -80,10 +80,18 @@ const shipModels: Partial<Record<ShipName, THREE.Object3D>> = {};
 
 /** Carga las dos naves grandes del cielo. Si alguna falla, se usará la nave sencilla hecha por código. */
 export async function loadCapitalShips(base: string) {
-  const loader = new GLTFLoader();
+  const loader = gltfLoader();
   await Promise.all((['venator', 'frigate'] as ShipName[]).map(async (name) => {
     try { shipModels[name] = (await loader.loadAsync(`${base}models/${name}.glb`)).scene; } catch (e) { console.warn('no se pudo cargar la nave', name, e); }
   }));
+}
+
+/**
+ * Al pasar a la arena: las naves grandes se borran del todo (formas y texturas); allí no se ven, solo se oyen sus disparos lejanos.
+ * Para volver al cañón el juego se recarga (y se vuelven a cargar).
+ */
+export function releaseCapitalShips() {
+  for (const name of Object.keys(shipModels) as ShipName[]) { releaseModel(shipModels[name]!); delete shipModels[name]; }
 }
 
 /** Pasa los materiales del modelo a otros más baratos (como el resto del escenario lejano), sin niebla y con algo de luz propia
