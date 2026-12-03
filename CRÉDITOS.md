@@ -1,7 +1,7 @@
 # Créditos y origen de los recursos
 
 ## Código y librerías
-Three.js, Rapier, Yuka, Howler.js, nipplejs, Vite (todas con licencias libres).
+Three.js, Rapier, Yuka, Howler.js, nipplejs, Vite y el transcodificador Basis Universal de Binomial para las texturas comprimidas (`public/basis/`, incluido en Three.js) (todas con licencias libres).
 
 ## Gráficos
 Texturas del terreno, rocas, droideka y efectos: generados por código en este proyecto (originales).

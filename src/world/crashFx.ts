@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../core/ktx2';
 import type { Quality } from '../core/Settings';
 
 // Efectos de la cañonera derribada, sin tocar el modelo: humo continuo de los motores, una columna de humo alta que se ve desde lejos,
@@ -30,7 +31,7 @@ let atlasTex: THREE.Texture | null = null;
 /** Descarga el atlas de partículas. Si falla, las partículas se dibujan como manchas suaves. */
 export async function loadParticleAtlas(base: string): Promise<boolean> {
   try {
-    const t = await new THREE.TextureLoader().loadAsync(`${base}particles/atlas.png`);
+    const t = await loadTexture(`${base}particles/atlas.png`, true);
     t.colorSpace = THREE.NoColorSpace; // el color son grises que luego se tiñen
     t.anisotropy = 1;
     atlasTex = t;

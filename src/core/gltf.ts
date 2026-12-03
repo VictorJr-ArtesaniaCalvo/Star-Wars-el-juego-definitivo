@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF, type GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
+import { freeAfterUpload, glbCandidates, glbTextureReload, ktx2Loader, setGlbReparser } from './ktx2';
 
 // Cargador de modelos .glb para todo el juego.
 //
@@ -18,7 +19,29 @@ export function gltfLoader(): GLTFLoader {
     parser.textureLoader = tl;
     return { name: 'geonosis_imagenes_normales' };
   });
+  const k = ktx2Loader();
+  if (k) loader.setKTX2Loader(k); // modelos con texturas comprimidas (.ktx2.glb)
   return loader;
+}
+
+/** Carga un modelo .glb: primero su versión con texturas comprimidas (<nombre>.ktx2.glb) y, si no hay o falla, el original. */
+export async function loadGlb(url: string): Promise<GLTF> {
+  const tries = glbCandidates(url);
+  for (let i = 0; i < tries.length; i++) {
+    try {
+      const gltf = await gltfLoader().loadAsync(tries[i]);
+      // texturas comprimidas del modelo: se suelta su copia al subirlas (y se sabe cómo recuperarlas)
+      for (const [obj, ref] of gltf.parser.associations) {
+        const idx = (ref as { textures?: number }).textures;
+        if ((obj as THREE.Texture).isTexture && idx !== undefined) freeAfterUpload(obj as THREE.Texture, glbTextureReload(tries[i], idx));
+      }
+      return gltf;
+    } catch (e) {
+      if (i === tries.length - 1) throw e;
+      console.warn('Modelo con texturas comprimidas no disponible; se usa el original:', tries[i], e);
+    }
+  }
+  throw new Error('sin modelo');
 }
 
 /** Borra del todo un modelo que ya no se va a usar: sus formas, materiales y texturas (libera la memoria del dibujo). */
@@ -35,3 +58,10 @@ export function releaseModel(root: THREE.Object3D) {
   });
   root.removeFromParent();
 }
+
+// Para recuperar texturas de un modelo si Safari vacía la memoria del dibujo: se vuelve a leer el .glb (del almacén de la app).
+setGlbReparser((url) => new Promise<GLTFParser>((resolve, reject) => {
+  fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+    .then((buf) => gltfLoader().parse(buf, url.replace(/[^/]*$/, ''), (g) => resolve(g.parser), reject))
+    .catch(reject);
+}));

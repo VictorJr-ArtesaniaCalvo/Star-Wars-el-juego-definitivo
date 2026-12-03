@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { gltfLoader } from '../core/gltf';
+import { loadTexture } from '../core/ktx2';
+import { loadGlb } from '../core/gltf';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { withLightFloor } from '../world/lightFill';
 
@@ -18,7 +19,7 @@ const models: Partial<Record<TrooperModel, { scene: THREE.Object3D; restHeight: 
 /** Descarga un modelo. Si falla, la cinemática usa las figuras provisionales de formas sencillas (y el jugador, los brazos de antes). */
 export async function loadTrooperModel(id: TrooperModel, url: string): Promise<boolean> {
   try {
-    const scene = url.endsWith('.fbx') ? await loadFbxWithTextures(url) : (await gltfLoader().loadAsync(url)).scene;
+    const scene = url.endsWith('.fbx') ? await loadFbxWithTextures(url) : (await loadGlb(url)).scene;
     scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (!m.isMesh) return;
@@ -48,10 +49,9 @@ async function loadFbxWithTextures(url: string): Promise<THREE.Object3D> {
   const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
   const obj = await new FBXLoader().loadAsync(url);
   const dir = url.replace(/[^/]*$/, '');
-  const tl = new THREE.TextureLoader();
   const tex = async (name: string, srgb: boolean) => {
     try {
-      const t = await tl.loadAsync(dir + name);
+      const t = await loadTexture(dir + name, false);
       t.flipY = false; // las texturas vienen del .usdz (origen arriba a la izquierda, como en glTF)
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       return t;

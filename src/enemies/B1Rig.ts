@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../core/ktx2';
 import { parseModelFile } from './ModelFile';
 
 // Droide B1 con esqueleto. El modelo 3D (public/models/b1.bin) se genera con tools/convert-b1.mjs a partir del OBJ original:
@@ -34,7 +35,7 @@ export async function loadB1Model(url: string): Promise<'archivo' | 'respaldo'> 
     if (m.atlas) {
       // Texturas pintadas del autor (atlas). Si no se pudieran cargar, se queda el color por vértice de siempre.
       try {
-        const tex = await new THREE.TextureLoader().loadAsync(url.replace(/[^/]*$/, '') + m.atlas);
+        const tex = await loadTexture(url.replace(/[^/]*$/, '') + m.atlas, false);
         tex.flipY = false; // las coordenadas del modelo tienen el origen arriba a la izquierda
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;

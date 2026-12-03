@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../core/ktx2';
 import { parseModelFile, type ModelBone } from './ModelFile';
 
 // Droide B2 (superdroide de combate) con esqueleto. El modelo 3D (public/models/b2.bin) se genera con tools/convert-b2.mjs a partir del
@@ -33,7 +34,7 @@ export async function loadB2Model(url: string): Promise<'archivo' | 'respaldo'> 
     if (m.atlas) {
       // Textura del autor (atlas). Si no se pudiera cargar, se queda el color por vértice que trae el modelo.
       try {
-        const tex = await new THREE.TextureLoader().loadAsync(url.replace(/[^/]*$/, '') + m.atlas);
+        const tex = await loadTexture(url.replace(/[^/]*$/, '') + m.atlas, false);
         tex.flipY = false; // las coordenadas del modelo tienen el origen arriba a la izquierda (como en glTF)
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;

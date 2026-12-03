@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { initKtx2, restoreFreedTextures, uploadCompressedTextures } from './ktx2';
 import { loadB1Model } from '../enemies/B1Rig';
 import { loadB2Model } from '../enemies/B2Rig';
 import { loadDekaModel } from '../enemies/DroidekaRig';
@@ -195,6 +196,7 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // bordes suaves en las sombras (Alta y Ultra)
+    initKtx2(this.renderer, import.meta.env.BASE_URL); // texturas comprimidas (antes de cargar nada)
     // En el iPhone, si falta memoria gráfica, Safari puede vaciar la memoria del dibujo («contexto perdido»). Mientras tanto la
     // imagen se queda quieta: el juego se para sin menú (nadie se mueve ni te dispara; la cinemática espera) y, cuando Safari la
     // devuelve, se vuelven a subir todas las texturas y materiales (para que nada se quede negro) y todo sigue solo.
@@ -252,6 +254,7 @@ export class Game {
   async init() {
     await RAPIER.init();
     await Promise.all([loadB1Model(`${import.meta.env.BASE_URL}models/b1.bin`), loadB2Model(`${import.meta.env.BASE_URL}models/b2.bin`), loadLaat(`${import.meta.env.BASE_URL}models/laat.bin`), loadBlasterModel(`${import.meta.env.BASE_URL}models/blaster.bin`), loadDekaModel(`${import.meta.env.BASE_URL}models/droideka.bin`), loadWorldTextures(import.meta.env.BASE_URL), loadParticleAtlas(import.meta.env.BASE_URL), loadCommandoModel(`${import.meta.env.BASE_URL}models/commando.glb`), loadTrooperModel('clone', `${import.meta.env.BASE_URL}models/clone/clone.fbx`), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS), loadCapitalShips(import.meta.env.BASE_URL), loadDetonatorModel(`${import.meta.env.BASE_URL}models/detonator.glb`), loadConsular(import.meta.env.BASE_URL)]);
+    uploadCompressedTextures(this.renderer); // texturas comprimidas: a la tarjeta gráfica ya, y se sueltan sus copias
     this.physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.physics.timestep = TICK;
     this.audio.init();
@@ -929,6 +932,11 @@ export class Game {
 
   /** Tras recuperar la memoria del dibujo: todas las texturas y materiales se vuelven a preparar y subir. */
   private refreshGpu() {
+    // primero se recuperan las texturas comprimidas cuya copia se había soltado (si no, se subirían vacías)
+    void restoreFreedTextures().then((k) => this.refreshGpuNow(k));
+  }
+
+  private refreshGpuNow(recovered: number) {
     let n = 0;
     const seen = new Set<THREE.Texture>();
     for (const sc of [this.scene, this.viewModel?.scene]) sc?.traverse((o) => {
@@ -938,7 +946,7 @@ export class Game {
         for (const v of Object.values(m)) if (v instanceof THREE.Texture && !seen.has(v)) { seen.add(v); v.needsUpdate = true; n++; }
       }
     });
-    console.info(`Memoria del dibujo recuperada: ${n} texturas vueltas a subir.`);
+    console.info(`Memoria del dibujo recuperada: ${n} texturas vueltas a subir (${recovered} comprimidas recargadas).`);
     this.dirty = true;
     this.gpuLost = false; // la partida sigue sola
     if (this.mode === 'cinematic' && !document.hidden) (this.activeCine === 'arena' ? this.cine2 : this.cine).hold(false); // y la cinemática

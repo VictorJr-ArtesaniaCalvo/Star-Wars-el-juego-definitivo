@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../core/ktx2';
 import { makeRng } from './terrain';
 import { withLightFloor } from './lightFill';
 
@@ -47,9 +48,8 @@ let rich: Rich | null = null;
 /** Descarga las texturas reales (1024 px). Si alguna falla, el juego sigue con las generadas por código. */
 export async function loadWorldTextures(base: string): Promise<boolean> {
   try {
-    const loader = new THREE.TextureLoader();
     const get = async (name: string) => {
-      const t = await loader.loadAsync(`${base}textures/${name}.jpg`);
+      const t = await loadTexture(`${base}textures/${name}.jpg`, true);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 4;
       t.colorSpace = THREE.NoColorSpace; // son datos (relieve y brillo), no un color

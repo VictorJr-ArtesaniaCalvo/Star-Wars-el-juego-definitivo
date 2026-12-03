@@ -22,6 +22,9 @@ src/
   style.css           Estilos del menú, HUD, botones táctiles, viñeta y contraste de pantalla.
   core/Game.ts        Bucle principal, escena, renderer, física, estados (menú/jugando/pausa), funciones debug* para pruebas.
   core/Settings.ts    Ajustes guardados en el dispositivo y tabla QUALITY (baja/media/alta/ultra).
+  core/gltf.ts        Cargador de modelos .glb (imágenes normales, no ImageBitmap; `loadGlb` prueba antes el .ktx2.glb) y `releaseModel`.
+  core/ktx2.ts        Texturas comprimidas KTX2: `loadTexture` (prueba el .ktx2 y si no, el JPG/PNG), copia soltada tras subirla y
+                      recargada si Safari vacía la memoria del dibujo (`restoreFreedTextures`).
   world/              Todo el escenario (ver abajo).
   enemies/            Droides: Droid.ts (cuerpo, escudo, mancha de contacto), DroidBrain.ts (IA y disparos),
                       B1Rig/B2Rig/DroidekaRig.ts (esqueletos y posturas), droidWear.ts (brillo metálico, desgaste, polvo),
@@ -155,7 +158,8 @@ Materiales: casi todo es `MeshLambertMaterial` modificado con `onBeforeCompile` 
 - Viñeta y ajuste de contraste: siempre activos, sin depender de la calidad.
 
 **Rendimiento (iPhone primero)**
-- Piezas fijas unidas en pocas mallas; instancias para repeticiones; sombras e iluminación del sol bajo calculadas al cargar (color de vértice); texturas 1K comprimidas en JPG; partículas en reservas fijas.
+- Piezas fijas unidas en pocas mallas; instancias para repeticiones; sombras e iluminación del sol bajo calculadas al cargar (color de vértice); partículas en reservas fijas.
+- **Texturas comprimidas KTX2** (2026-12-03, para que Safari no se quede sin memoria): `node tools/compress-textures.mjs` escribe al lado de cada original su `.ktx2` (imágenes sueltas) o `.ktx2.glb` (modelos con sus texturas comprimidas). «Fina» (UASTC → ASTC 4×4 en el iPhone, 1 byte por punto) para lo que se ve de cerca y para los «datos» (relieve/brillo del suelo, mapas de relieve); «fuerte» (ETC1S → ETC2) para fragata y crucero. Las que el juego volteaba (suelo, partículas) se guardan ya volteadas. El transcodificador está en `public/basis/`. Todas se suben a la tarjeta gráfica al acabar de cargar (`uploadCompressedTextures`) y se suelta la copia de la memoria normal; si Safari vacía la memoria del dibujo, se vuelven a cargar antes de seguir (`restoreFreedTextures`; los .glb se vuelven a leer). Medido: texturas en la tarjeta gráfica de ~220 MB (todas, sin comprimir) a ~55 MB; memoria normal igual que antes. Descarga: de ~40 MB a ~61 MB (los originales ya no se guardan en la app: `globIgnores` en `vite.config.ts`; solo se bajan si una comprimida falla o se eligen «Originales» en el menú de pruebas). Si se cambia o añade una textura: pasar el script (solo convierte lo nuevo; `--todo` / `--modelos` para rehacer). Ojo: los .ktx2.glb se escriben con las formas por separado (`VertexLayout.SEPARATE`), si no `skyLife` falla al juntar piezas.
 - Cualquier cosa de fondo lejana son siluetas de pocos polígonos con una niebla propia limitada.
 - Antes de añadir peso: medir triángulos y llamadas con las pruebas y avisar si algo pesa; ofrecer alternativa más ligera.
 - Presupuesto actual aprox. (mi navegador de pruebas): Baja ≈ 125.000 triángulos, Media ≈ 175.000, Alta ≈ 280.000 por imagen. Descarga total ≈ 19 MB en caché.

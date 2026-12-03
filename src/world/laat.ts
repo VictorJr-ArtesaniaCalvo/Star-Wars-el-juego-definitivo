@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTexture } from '../core/ktx2';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Builder } from './builder';
@@ -41,9 +42,8 @@ export async function loadLaat(url: string): Promise<boolean> {
       parts[p.name] = { geo: g, material: p.material };
     }
     const dir = url.replace(/[^/]*$/, '');
-    const loader = new THREE.TextureLoader();
     const textures = await Promise.all((meta.textures as string[]).map(async (f) => {
-      const t = await loader.loadAsync(dir + f);
+      const t = await loadTexture(dir + f, false);
       t.flipY = false; // coordenadas con origen arriba a la izquierda (como en glTF)
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gltfLoader, releaseModel } from '../core/gltf';
+import { loadGlb, releaseModel } from '../core/gltf';
 import { glowTexture } from './atmosphere';
 import { makeRng } from './terrain';
 
@@ -80,9 +80,8 @@ const shipModels: Partial<Record<ShipName, THREE.Object3D>> = {};
 
 /** Carga las dos naves grandes del cielo. Si alguna falla, se usará la nave sencilla hecha por código. */
 export async function loadCapitalShips(base: string) {
-  const loader = gltfLoader();
   await Promise.all((['venator', 'frigate'] as ShipName[]).map(async (name) => {
-    try { shipModels[name] = (await loader.loadAsync(`${base}models/${name}.glb`)).scene; } catch (e) { console.warn('no se pudo cargar la nave', name, e); }
+    try { shipModels[name] = (await loadGlb(`${base}models/${name}.glb`)).scene; } catch (e) { console.warn('no se pudo cargar la nave', name, e); }
   }));
 }
 

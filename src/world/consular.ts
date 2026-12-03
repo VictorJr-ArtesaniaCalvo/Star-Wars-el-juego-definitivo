@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { gltfLoader, releaseModel } from '../core/gltf';
+import { loadGlb, releaseModel } from '../core/gltf';
 import { Builder, place } from './builder';
 import { boulderGeometry } from './rocks';
 import { SoftPoints, SPRITES } from './crashFx';
@@ -22,7 +22,7 @@ export function releaseConsular() { if (model) { releaseModel(model); model = nu
 
 export async function loadConsular(base: string) {
   try {
-    model = (await gltfLoader().loadAsync(`${base}models/consular.glb`)).scene;
+    model = (await loadGlb(`${base}models/consular.glb`)).scene;
   } catch (e) {
     console.warn('No se pudo cargar el crucero consular.', e);
     model = null;
