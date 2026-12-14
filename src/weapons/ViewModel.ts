@@ -20,7 +20,7 @@ const BLASTER_BRIGHT = 2.2 * 0.9; // el negro del arma un 10 % más oscuro
 /** Posición del arma en pantalla (respecto a los ojos, en m: x derecha, y arriba, z hacia atrás), tamaño y cuánto sube al apuntar.
  *  Se puede cambiar en directo con el panel de ajuste del modo de pruebas. */
 export const HIP = { x: 0.26, y: -0.184, z: -0.624, scale: 0.905, adsLift: 0.102 }; // valores de Víctor (panel de ajuste)
-/** Posición del arma con cada personaje: la del comando (fija) y la del clon de fase I (empieza igual; se ajusta con el panel). */
+/** Posición del arma con cada personaje: la del clon de fase I es la misma que la del comando (Víctor la dejó igual); se ajusta aparte con el panel. */
 export const HIP_SETS: Record<TrooperModel, typeof HIP> = { commando: HIP, clone: { ...HIP } };
 
 /**

@@ -272,11 +272,20 @@ export const FP_GRENADE = {
 export const GRENADE_RADIUS = 0.05;
 
 /** Ajustes de los brazos en primera persona de cada personaje. Los del comando son fijos (valores de Víctor; el panel no deja tocarlos);
- *  los del clon de fase I empiezan como los del comando y se ajustan con el panel (luego se dejan fijos aquí con «Copiar valores»). */
+ *  los del clon de fase I, también de Víctor (panel, «MANOS CLON», 2026-12-14); se pueden seguir retocando con el panel. */
 export interface FpSet { hands: typeof FP_HANDS; grenade: typeof FP_GRENADE }
 export const FP_SETS: Record<TrooperModel, FpSet> = {
   commando: { hands: FP_HANDS, grenade: FP_GRENADE },
-  clone: { hands: structuredClone(FP_HANDS), grenade: structuredClone(FP_GRENADE) },
+  clone: {
+    hands: {
+      tamano: 1.29,
+      largo: 1.54,
+      derecha: { pos: [0.042, -0.134, 0.232], rot: [27, 10, 19], dedos: 0.92, pulgar: 0.6, indice: 0.38, lado: 55, abajo: 42 } as HandSetup,
+      izquierda: { pos: [-0.026, -0.192, -0.13], rot: [3, 6, 24], dedos: 0.32, pulgar: 0.15, indice: 0.85, lado: -64, abajo: 29 } as HandSetup,
+    },
+    // la granada y el arma (HIP_SETS en ViewModel.ts), como en el comando
+    grenade: structuredClone(FP_GRENADE),
+  },
 };
 
 /** La mano izquierda fuera del rifle: dónde está (`pose`), cuánto pesa frente al agarre del rifle (`w`: 0 = en el rifle, 1 = en `pose`)
