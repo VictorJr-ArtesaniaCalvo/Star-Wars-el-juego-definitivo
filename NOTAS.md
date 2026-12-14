@@ -202,3 +202,10 @@ Antes de empezar cada una: proponer el plan sin tecnicismos y esperar el visto b
 - Pruebas de regresión usadas (scripts de Playwright, no están en el repositorio): oleadas y rondas, árbol de triángulos y llamadas por calidad, carga sin archivos de modelos/texturas/partículas, FPS aproximado. Hay que volver a crearlas si se necesitan: lo importante es comprobar que no hay errores de consola, que el juego arranca en las tres calidades y también si faltan `laat.bin`, texturas o el atlas de partículas (deben usarse los respaldos).
 - Regenerar texturas: `python tools/build-textures.py`, partículas `python tools/build-particles.py`; modelos: `node tools/convert-*.mjs` (necesitan los originales descargados, que no están en el repositorio salvo texturas en `assets/`).
 - Documentación detallada de cada función en `README.md`; créditos y licencias en `CRÉDITOS.md` y `assets/CREDITOS.md`.
+
+## Postura de los personajes en EQUIPO (panel de pruebas)
+- `src/ui/equipPose.ts`: `EQUIP_POSE[kind]` = `{ huesos: { <hueso del comando>: [adelante/atrás, girar, a los lados] (grados) }, arma: { pos (m), rot (grados) } }`; `POSE_GROUPS` (partes con su nombre en español) y `POSE_ORDER` (de padres a hijos).
+- `CommandoModel.animate(clip, t, loop, leftOnGun, tweak)` (`src/cinematic/actors.ts`): tras la animación gira cada hueso con `turnWorld` sobre los ejes del personaje (x derecha, y arriba, z adelante), luego pone el arma en la mano derecha y le suma el retoque del arma (alrededor del centro del mango, `gripHand`).
+- Solo lo usan los personajes elegibles de EQUIPO › PERSONAJE (`tweak: true` en sus rigs); ni las siluetas bloqueadas ni los refuerzos ni las cinemáticas.
+- `src/ui/PoseTuner.ts`: el panel (personaje, vista fija o girando, parte, deslizadores, poner a cero, «Copiar valores» → «POSTURA {…}»). Lo abre `EquipMenu.openPoseTuner()` (botón `btnTunePose` del menú oculto); con el panel abierto la columna del nombre se oculta (`#equipScreen.posing`) y el modelo se centra en el hueco que queda.
+

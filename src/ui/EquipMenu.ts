@@ -4,6 +4,8 @@ import { CommandoModel, trooperReady } from '../cinematic/actors';
 import { getClip } from '../anim/mixamo';
 import { blasterModelData, detonatorModelData } from '../weapons/ViewModel';
 import { BLASTER } from '../weapons/Blaster';
+import { EQUIP_POSE } from './equipPose';
+import { PoseTuner } from './PoseTuner';
 import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 
 // ============================================================================
@@ -19,6 +21,10 @@ import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 export type EquipCat = 'armas' | 'arrojadizos' | 'personaje' | 'companeros';
 
 const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJADIZOS', personaje: 'PERSONAJE', companeros: 'REFUERZOS' };
+/** Tamaño del E-5 de los clones compañeros (REFUERZOS) respecto al normal: un 20 % más pequeño (Víctor). Sus manos van tal cual
+ *  vienen de la animación (el arma sigue a la mano derecha; la izquierda no se lleva al arma): luego se verá cómo cuadrar el arma. */
+const SQUAD_WEAPON_SCALE = 0.8;
+
 /** Sitio que se deja abajo para EQUIPAR y los puntos (px): el modelo se coloca entre el título y eso. */
 const EQUIP_FILL = { abajo: 80 };
 /** Cuánto más grande se ve cada apartado que antes (1 = como antes; Víctor pidió al menos un 50 % más en personajes, armas y
@@ -43,7 +49,9 @@ interface Item {
   id?: TrooperModel;
   stats?: typeof WEAPON_STATS;
   /** Clones animados (reposo de Mixamo), con un desfase para que no se muevan igual. */
-  rigs?: Array<{ m: CommandoModel; phase: number; clip?: string }>;
+  /** `freeHands`: las manos tal cual vienen de la animación (la izquierda no se lleva al arma). */
+  /** `tweak`: con los retoques de postura de su personaje (EQUIP_POSE; solo los personajes elegibles). */
+  rigs?: Array<{ m: CommandoModel; phase: number; clip?: string; freeHands?: boolean; tweak?: boolean }>;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -95,6 +103,14 @@ export class EquipMenu {
   private t = 0;
   private slide = 0; // entrada de la opción nueva (de −1/1 a 0)
   private frame = { tall: 2, w: 1, y: 1, lift: 0 };
+  /** Panel de pruebas para retocar la postura de los personajes (modo de pruebas). */
+  private poseTuner = new PoseTuner({
+    setKind: (k) => this.showKind(k),
+    view: (yaw) => { this.holdYaw = yaw !== null; if (yaw !== null) this.yaw = yaw; },
+    hasPart: (k, bone) => !!this.items.find((i) => i.id === k)?.rigs?.[0]?.m.debugBones[bone],
+    close: () => this.stopPosing(),
+  });
+  private holdYaw = false;
 
   constructor(private settings: Settings, private onClose: () => void) {
     // luz: ambiente suave, una principal desde delante y arriba y otra por detrás (perfila las formas)
@@ -149,7 +165,30 @@ export class EquipMenu {
     this.openCat('personaje');
   }
 
+  /** Modo de pruebas: abre EQUIPO por PERSONAJE con el panel para retocar la postura (el del personaje elegido). */
+  openPoseTuner() {
+    this.open();
+    this.screen.classList.add('posing');
+    this.holdYaw = true;
+    this.yaw = 0;
+    this.poseTuner.show(this.items[this.index]?.id ?? 'commando');
+  }
+
+  private stopPosing() {
+    this.poseTuner.hide();
+    this.screen.classList.remove('posing');
+    this.holdYaw = false;
+  }
+
+  /** Enseña a ese personaje (panel de postura). */
+  private showKind(k: TrooperModel) {
+    if (this.cat !== 'personaje') this.openCat('personaje');
+    const i = this.items.findIndex((x) => x.id === k);
+    if (i >= 0 && i !== this.index) { this.index = i; this.show(0); }
+  }
+
   close() {
+    this.stopPosing();
     this.clearItems();
     this.screen.hidden = true;
     this.onClose();
@@ -207,7 +246,7 @@ export class EquipMenu {
         if (ref) m.calibrateGrip(ref, 0);
         m.group.rotation.y = Math.PI; // de cara a la cámara
         if (locked) silhouette(m.group);
-        return [{ m, phase }];
+        return [{ m, phase, freeHands: true, tweak: !locked }]; // manos tal cual la animación (Víctor), con los retoques de postura
       };
       const item = (name: string, kind: TrooperModel, locked: boolean, phase: number, id?: TrooperModel): Item => {
         const rigs = one(kind, locked, phase)!;
@@ -216,7 +255,7 @@ export class EquipMenu {
         return { name, locked, obj: g, rigs, id };
       };
       out.push(item('Clon comando', 'commando', false, 0, 'commando'));
-      if (trooperReady('clone')) out.push(item('Clon de fase I', 'clone', false, 1.3, 'clone'));
+      if (trooperReady('clone')) out.push(item('Soldado Clon Fase 1', 'clone', false, 1.3, 'clone'));
       out.push(item('???', 'commando', true, 2.1), item('???', 'clone', true, 3.4));
     } else {
       // escuadra de tres clones normales con el E-5 de antes, colocados como en el dibujo de Víctor (vista desde arriba, la cámara abajo):
@@ -233,13 +272,13 @@ export class EquipMenu {
         if (trooperReady('clone')) {
           const ref = getClip('Crouch_Rapid_Fire', 'clone');
           SQUAD.forEach(([x, z, dx, dz, clip], i) => {
-            const m = new CommandoModel(1.85, 'clone', 'e5');
+            const m = new CommandoModel(1.85, 'clone', 'e5', SQUAD_WEAPON_SCALE);
             if (ref) m.calibrateGrip(ref, 0);
             m.group.position.set(x, 0, z);
             m.group.rotation.y = Math.atan2(-dx, -dz); // el modelo mira a −z
             if (locked) silhouette(m.group);
             g.add(m.group);
-            rigs.push({ m, phase: seed + i * 1.7, clip });
+            rigs.push({ m, phase: seed + i * 1.7, clip, freeHands: true });
           });
         }
         return { name: locked ? '???' : 'Escuadra de clones', locked, obj: g, rigs };
@@ -285,7 +324,7 @@ export class EquipMenu {
     if (!it.rigs) return;
     for (const r of it.rigs) {
       const clip = getClip(r.clip ?? MENU_IDLE, r.m.kind) ?? getClip('Rifle_Idle', r.m.kind);
-      if (clip) r.m.animate(clip, t + r.phase, true);
+      if (clip) r.m.animate(clip, t + r.phase, true, r.freeHands ? 0 : 1, r.tweak ? EQUIP_POSE[r.m.kind] : undefined);
     }
   }
 
@@ -302,6 +341,7 @@ export class EquipMenu {
     this.turn.add(it.obj);
     this.slide = from;
     this.nameEl.textContent = it.locked ? '???' : it.name;
+    if (this.poseTuner.open && it.id) this.poseTuner.setKind(it.id); // con las flechas se ajusta al que se ve
     this.lock.hidden = !it.locked;
     // barras del arma
     this.statsEl.hidden = !it.stats;
@@ -334,7 +374,8 @@ export class EquipMenu {
   /** Cada imagen, mientras se ve un apartado: gira el modelo, anima los clones y lo dibuja. */
   render(renderer: THREE.WebGLRenderer, dt: number) {
     this.t += dt;
-    if (this.spinPause > 0) this.spinPause -= dt; else this.yaw += dt * 0.35;
+    if (this.holdYaw) { /* quieto en la vista elegida en el panel de postura (se puede girar con el dedo) */ }
+    else if (this.spinPause > 0) this.spinPause -= dt; else this.yaw += dt * 0.35;
     this.slide *= Math.max(0, 1 - dt * 9);
     if (Math.abs(this.slide) < 0.002) this.slide = 0;
     const it = this.items[this.index];

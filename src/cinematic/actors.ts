@@ -9,6 +9,7 @@ import { terrainHeight } from '../world/terrain';
 import { chosenTrooper, createCommandoRig, createTrooperRig, reach, turnWorld, aimBone, trooperModelReady, type CommandoRig, type TrooperModel } from '../player/commandoModel';
 import { blasterModelData, e5ModelData } from '../weapons/ViewModel';
 import { applyClip, commandoNames, getClip, type BakedClip } from '../anim/mixamo';
+import { POSE_ORDER, type PoseTweak } from '../ui/equipPose';
 
 // «Actores» de la cinemática: solo se ven durante ella y no son parte de la partida (no chocan, no disparan, no piensan).
 //  - La cañonera LAAT en vuelo (el mismo modelo que la estrellada, pero entera y limpia).
@@ -610,7 +611,8 @@ export class CommandoModel {
   private right = new THREE.Vector3();
   private v = new THREE.Vector3();
 
-  constructor(height: number, readonly kind: TrooperModel = 'commando', readonly weapon: HeldWeapon = 'dc17m') {
+  /** `weaponScale`: tamaño del arma respecto al normal (70 cm de largo); los clones compañeros del menú EQUIPO la llevan más pequeña. */
+  constructor(height: number, readonly kind: TrooperModel = 'commando', readonly weapon: HeldWeapon = 'dc17m', readonly weaponScale = 1) {
     this.rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height, 1, true); // clon: desde la postura de la piel
     this.B = commandoNames(kind, this.rig.bones);
     this.group.add(this.rig.root);
@@ -619,7 +621,7 @@ export class CommandoModel {
     const bm = weapon === 'e5' ? e5ModelData() : blasterModelData();
     if (bm) {
       bm.geo.computeBoundingBox();
-      const bb = bm.geo.boundingBox!, len = bb.max.z - bb.min.z, s = RIFLE_HOLD.largo / len;
+      const bb = bm.geo.boundingBox!, len = bb.max.z - bb.min.z, s = (RIFLE_HOLD.largo * weaponScale) / len;
       const mat = withLightFloor(new THREE.MeshLambertMaterial({ map: bm.map, color: bm.map ? 0xffffff : 0x3b3f45 }));
       if (bm.map) mat.color.setScalar(bm.bright * 0.8);
       const mesh = new THREE.Mesh(bm.geo, mat);
@@ -647,10 +649,38 @@ export class CommandoModel {
    * el arma se coloca en la mano derecha apuntando hacia la izquierda, y la mano izquierda se ajusta a su empuñadura delantera
    * (`leftOnGun`: 1 = encajada del todo, 0 = como venga en la animación).
    */
-  animate(c: BakedClip, t: number, loop = false, leftOnGun = 1) {
+  animate(c: BakedClip, t: number, loop = false, leftOnGun = 1, tweak?: PoseTweak) {
     this.rig.reset();
     applyClip(this.rig, c, t, loop);
+    if (tweak) this.tweakBones(tweak);
     this.holdRifle(leftOnGun);
+    if (tweak) this.tweakRifle(tweak);
+  }
+
+  /** Retoques de la postura (pantalla EQUIPO): cada parte gira encima de la animación, con los ejes del personaje
+   *  (x = adelante/atrás, y = girar, z = a los lados), de padres a hijos. */
+  private tweakBones(tw: PoseTweak) {
+    this.group.updateMatrixWorld(true);
+    const m = this.group.matrixWorld;
+    const ax = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1)].map((v) => v.transformDirection(m));
+    for (const name of POSE_ORDER) {
+      const r = tw.huesos[name], bone = this.B[name];
+      if (!r || !bone) continue;
+      for (let i = 0; i < 3; i++) if (r[i]) turnWorld(bone, ax[i], THREE.MathUtils.degToRad(r[i]));
+    }
+  }
+
+  /** El arma, movida y girada respecto a donde la pone la mano derecha (gira alrededor del mango). */
+  private tweakRifle(tw: PoseTweak) {
+    const { pos, rot } = tw.arma;
+    if (!pos.some((v) => v) && !rot.some((v) => v)) return;
+    const g = this.gripHand.position;
+    const local = new THREE.Matrix4().makeTranslation(pos[0] + g.x, pos[1] + g.y, pos[2] + g.z)
+      .multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot.map((d) => THREE.MathUtils.degToRad(d)) as [number, number, number], 'XYZ')))
+      .multiply(new THREE.Matrix4().makeTranslation(-g.x, -g.y, -g.z));
+    this.rifle.updateMatrix();
+    this.rifle.matrix.multiply(local).decompose(this.rifle.position, this.rifle.quaternion, this.rifle.scale);
+    this.rifle.updateMatrixWorld(true);
   }
 
   /**
@@ -658,7 +688,7 @@ export class CommandoModel {
    * referencia en la que el arma apunta recta al frente (`calibrateGrip`); hasta entonces se coloca entre las dos manos.
    */
   private static grips = new Map<string, THREE.Matrix4>();
-  private get gripKey() { return `${this.kind}/${this.weapon}`; }
+  private get gripKey() { return `${this.kind}/${this.weapon}${this.weaponScale === 1 ? '' : `@${this.weaponScale}`}`; }
   private get grip() { return CommandoModel.grips.get(this.gripKey) ?? null; }
 
   /** Toma como referencia la postura de `c` en el segundo `t`: el arma recta al frente y horizontal, con el mango en la mano derecha. */

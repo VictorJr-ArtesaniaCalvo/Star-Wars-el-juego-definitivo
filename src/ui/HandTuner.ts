@@ -106,7 +106,7 @@ export class HandTuner {
     d.innerHTML = `
       <div class="ht-head"><b>AJUSTE DE BRAZOS</b><button data-a="close">✕</button></div>
       <div class="ht-sub">BRAZOS DE</div>
-      <div class="ht-seg"><button data-kind="commando">Comandante</button><button data-kind="clone">Clon fase I</button></div>
+      <div class="ht-seg"><button data-kind="commando">Comandante</button><button data-kind="clone">Soldado Clon Fase 1</button></div>
       <div class="ht-lock" hidden>🔒 Los brazos del comandante no se pueden retocar: solo para comparar.</div>
       <div class="ht-sub">ARMA</div>
       <div class="ht-gun"></div>

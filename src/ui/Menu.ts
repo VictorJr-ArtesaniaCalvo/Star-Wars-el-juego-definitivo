@@ -21,6 +21,8 @@ export interface MenuActions {
   onArenaCinematic?: (shot: number) => void;
   /** Abre el panel de ajuste de las manos en primera persona (modo de pruebas) */
   onTuneHands?: () => void;
+  /** Abre EQUIPO con el panel para retocar la postura de los personajes (modo de pruebas) */
+  onTunePose?: () => void;
   /** Abre el panel del filtro de radio de las voces (modo de pruebas) */
   onTuneVoice?: () => void;
   onTuneDroidVoice?: () => void;
@@ -45,6 +47,7 @@ export class Menu {
     $('btnSettings').addEventListener('click', () => this.showSettings(true));
     $('btnSettingsBack').addEventListener('click', () => this.showSettings(false));
     $('btnTuneHands').addEventListener('click', () => actions.onTuneHands?.());
+    $('btnTunePose').addEventListener('click', () => actions.onTunePose?.());
     $('btnTuneVoice').addEventListener('click', () => actions.onTuneVoice?.());
     $('btnTuneDroidVoice').addEventListener('click', () => actions.onTuneDroidVoice?.());
     $('btnTuneShips').addEventListener('click', () => actions.onTuneShips?.());

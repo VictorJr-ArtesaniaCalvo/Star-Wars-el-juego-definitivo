@@ -216,6 +216,7 @@ export class Game {
     this.menu = new Menu(this.settings, {
       onPlay: () => (this.mode === 'paused' ? this.resume() : this.playFromMenu()),
       onEquip: () => { if (this.mode !== 'menu' && this.mode !== 'gameover') return; this.menu.hide(); this.equip.open(); },
+      onTunePose: () => { if (this.mode !== 'menu' && this.mode !== 'gameover') return; this.menu.hide(); this.equip.openPoseTuner(); },
       onTuneHands: () => this.openHandTuner(),
       onTuneVoice: () => { this.audio.resume(); this.voiceTuner.show(); },
       onTuneDroidVoice: () => { this.audio.resume(); this.droidVoiceTuner.show(); },
