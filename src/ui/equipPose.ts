@@ -12,11 +12,24 @@ export interface PoseTweak {
   arma: { pos: [number, number, number]; rot: [number, number, number] };
 }
 
-const empty = (): PoseTweak => ({ huesos: {}, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } });
-
+// Valores de Víctor (2026-12-14).
 export const EQUIP_POSE: Record<TrooperModel, PoseTweak> = {
-  commando: empty(),
-  clone: empty(),
+  commando: {
+    huesos: {
+      hips: [-3, 0, 0], spine: [-12, 0, 0], chest: [17, 0, 0], neck: [-25, 0, 0], head: [5, 0, 0],
+      rightshoulder: [15, -27, 18], rightarm: [40, -10, -7], rightelbow: [-65, 35, 10], rightwrist: [27, 22, 10],
+      leftshoulder: [2, 15, 0], leftarm: [17, 3, 2], leftelbow: [-2, -20, 15],
+    },
+    arma: { pos: [0, 0, -0.056], rot: [-5, -2, -15] },
+  },
+  clone: {
+    huesos: {
+      hips: [-2, 0, 0], spine: [-7, 0, 0], chest: [8, 0, 0], neck: [3, 0, 0], head: [5, 0, 0],
+      rightshoulder: [10, -22, 5], rightarm: [3, 5, 7], rightelbow: [-10, 12, 0], rightwrist: [28, 23, 0],
+      leftshoulder: [12, 7, 2], leftarm: [-15, -3, 0], leftelbow: [15, 0, 0],
+    },
+    arma: { pos: [-0.026, 0.012, -0.06], rot: [0, 0, 0] },
+  },
 };
 
 /** Partes del cuerpo que se pueden retocar (nombres de los huesos del comando; en el clon apuntan a los suyos), de padres a hijos. */
