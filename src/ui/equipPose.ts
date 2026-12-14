@@ -17,9 +17,7 @@ export type PoseKey = TrooperModel | 'refuerzo1' | 'refuerzo2' | 'refuerzo3';
 export const SQUAD_POSE_KEYS: PoseKey[] = ['refuerzo1', 'refuerzo2', 'refuerzo3'];
 export const isSquadKey = (k: PoseKey) => k.startsWith('refuerzo');
 
-const empty = (): PoseTweak => ({ huesos: {}, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } });
-
-// Personajes: valores de Víctor (2026-12-14). Refuerzos: tal cual la animación (Víctor los ajustará).
+// Valores de Víctor (2026-12-14): personajes y los tres clones de refuerzos.
 export const EQUIP_POSE: Record<PoseKey, PoseTweak> = {
   commando: {
     huesos: {
@@ -37,9 +35,16 @@ export const EQUIP_POSE: Record<PoseKey, PoseTweak> = {
     },
     arma: { pos: [-0.026, 0.012, -0.06], rot: [0, 0, 0] },
   },
-  refuerzo1: empty(),
-  refuerzo2: empty(),
-  refuerzo3: empty(),
+  refuerzo1: { huesos: { hips: [-5, 0, 0] }, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } },
+  refuerzo2: {
+    huesos: {
+      hips: [-2, 0, 0], spine: [-20, 0, 0], chest: [37, -8, -10], neck: [-18, 0, 8], head: [17, 0, 0],
+      rightshoulder: [22, 8, -3], rightarm: [-8, -8, -5], rightelbow: [-32, 0, -8],
+      leftshoulder: [-5, 8, 5], leftarm: [-7, -7, 0], leftelbow: [-13, 7, 2], leftwrist: [22, 33, 48],
+    },
+    arma: { pos: [0, -0.016, -0.034], rot: [-2, 13, -5] },
+  },
+  refuerzo3: { huesos: { hips: [-5, 0, 0] }, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } },
 };
 
 /** Partes del cuerpo que se pueden retocar (nombres de los huesos del comando; en el clon apuntan a los suyos), de padres a hijos. */
