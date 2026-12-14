@@ -19,6 +19,12 @@ import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 export type EquipCat = 'armas' | 'arrojadizos' | 'personaje' | 'companeros';
 
 const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJADIZOS', personaje: 'PERSONAJE', companeros: 'REFUERZOS' };
+/** Sitio que se deja abajo para EQUIPAR y los puntos (px): el modelo se coloca entre el título y eso. */
+const EQUIP_FILL = { abajo: 80 };
+/** Cuánto más grande se ve cada apartado que antes (1 = como antes; Víctor pidió al menos un 50 % más en personajes, armas y
+ *  refuerzos). Nunca más de lo que cabe entre el título y EQUIPAR. */
+const EQUIP_ZOOM: Record<EquipCat, number> = { personaje: 1.55, armas: 1.55, arrojadizos: 0.69, companeros: 1.5 }; // arrojadizos: un 40 % más pequeños que con 1,15 (Víctor)
+
 /** Animación de reposo de los personajes en esta pantalla (Mixamo, de Víctor). */
 const MENU_IDLE = 'Rifle_Idle_2';
 
@@ -74,6 +80,7 @@ export class EquipMenu {
   private statsEl = $('equipStats');
   private btn = $<HTMLButtonElement>('equipBtn');
   private dots = $('equipDots');
+  private title = $('equipTitle');
 
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
@@ -334,28 +341,50 @@ export class EquipMenu {
     if (it) this.pose(it, this.t);
     const small = this.cat === 'armas' || this.cat === 'arrojadizos';
     this.turn.rotation.y = this.yaw;
-    // hueco del centro (entre el menú de la izquierda y la columna de la derecha): el modelo se centra ahí y cabe a lo alto y a lo ancho
+    // hueco del centro (entre el menú de la izquierda y la columna de la derecha, y entre el título y EQUIPAR): el modelo se ve
+    // EQUIP_ZOOM veces más grande que antes, sin salirse del hueco, y centrado en él
     const canvas = renderer.domElement;
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     const box = this.center.getBoundingClientRect();
+    const top = this.title.getBoundingClientRect().bottom + 4, bottom = h - EQUIP_FILL.abajo; // (fijo: no salta si EQUIPAR se esconde)
+    const areaH = Math.max(80, bottom - top);
     const cw = Math.max(120, box.width - 100); // sin contar las flechas
     const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
-    const dist = Math.max((this.frame.tall * 2.05) / (2 * tanV), (this.frame.w * 1.2) / (2 * tanV * (cw / h))) + this.frame.w * 0.35;
-    this.turn.position.set(this.slide * dist * 0.6, small ? this.frame.lift + Math.sin(this.t * 1.4) * this.frame.lift * 0.04 : 0, 0);
-    // cámara: un poco por encima, mirando al modelo; la imagen se corre al centro del hueco
+    const before = Math.max((this.frame.tall * 2.05) / (2 * tanV), (this.frame.w * 1.2) / (2 * tanV * (cw / h))) + this.frame.w * 0.35; // la de antes
+    let dist = before / EQUIP_ZOOM[this.cat];
+    const lift = small ? this.frame.lift + Math.sin(this.t * 1.4) * this.frame.lift * 0.04 : 0;
+    // lo que ocupa el modelo (de los pies, o de abajo del objeto, a lo más alto; y su anchura al girar)
+    const r = this.frame.w * (this.cat === 'personaje' ? 0.22 : 0.5); // (un personaje solo: sus pies quedan cerca del centro)
+    const y0 = small ? this.frame.lift - this.frame.tall / 2 : 0, y1 = small ? this.frame.lift + this.frame.tall / 2 : this.frame.tall;
     this.camera.aspect = w / h;
-    this.camera.position.set(0, this.frame.y + dist * 0.16, dist);
-    this.camera.lookAt(0, this.frame.y, 0);
-    this.camera.setViewOffset(w, h, w / 2 - (box.left + box.width / 2), 0, w, h);
+    this.camera.clearViewOffset();
+    let lo = 0, hi = 0;
+    const _p = new THREE.Vector3();
+    for (let k = 0; k < 3; k++) {
+      // cámara: un poco por encima, mirando al modelo
+      this.camera.position.set(0, this.frame.y + dist * 0.16, dist);
+      this.camera.lookAt(0, this.frame.y, 0);
+      this.camera.updateProjectionMatrix();
+      this.camera.updateMatrixWorld();
+      lo = Infinity; hi = -Infinity;
+      for (const y of [y0, y1]) for (const z of [-r, r]) { const v = _p.set(0, y, z).project(this.camera).y; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      const px = ((hi - lo) / 2) * h;
+      if (px <= areaH) break;
+      dist *= px / areaH; // no cabe: se aleja lo justo
+    }
+    this.turn.position.set(this.slide * dist * 0.6, lift, 0);
+    // la imagen se corre para que el modelo quede en el centro del hueco
+    const modelY = ((1 - (lo + hi) / 2) / 2) * h;
+    this.camera.setViewOffset(w, h, w / 2 - (box.left + box.width / 2), modelY - (top + bottom) / 2, w, h);
     this.camera.updateProjectionMatrix();
     renderer.setRenderTarget(null);
     renderer.render(this.scene, this.camera);
-    // «PRÓXIMAMENTE» con el candado, flotando encima del modelo
+    // «PRÓXIMAMENTE» con el candado, flotando sobre el centro de la silueta (encima ya no hay sitio: el modelo llena el hueco)
     if (it?.locked) {
-      const top = new THREE.Box3().setFromObject(this.turn, true);
-      const p = new THREE.Vector3(0, top.max.y, 0).project(this.camera);
+      const bb = new THREE.Box3().setFromObject(this.turn, true);
+      const p = bb.getCenter(new THREE.Vector3()).project(this.camera);
       this.lock.style.left = `${((p.x + 1) / 2) * w}px`;
-      this.lock.style.top = `${Math.max(96, ((1 - p.y) / 2) * h)}px`; // nunca encima del título
+      this.lock.style.top = `${((1 - p.y) / 2) * h}px`;
     }
   }
 }

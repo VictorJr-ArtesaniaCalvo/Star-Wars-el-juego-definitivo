@@ -182,7 +182,7 @@
   </div>
 
   <!-- Equipo (solo desde la pantalla principal): menú fijo a la izquierda (personaje, armas, arrojadizos, refuerzos), el modelo 3D en el
-       centro con las flechas a sus lados, y a la derecha el nombre, las barras y EQUIPAR (src/ui/EquipMenu.ts) -->
+       centro con las flechas a sus lados y EQUIPAR debajo, y a la derecha el nombre y las barras (src/ui/EquipMenu.ts) -->
   <div id="equipScreen" hidden>
     <div id="equipStage"></div>
     <nav id="equipNav">
@@ -197,6 +197,11 @@
       <h1 id="equipTitle" class="screenTitle"></h1>
       <button id="equipPrev" class="equipArrow" aria-label="Anterior">‹</button>
       <button id="equipNext" class="equipArrow" aria-label="Siguiente">›</button>
+      <!-- EQUIPAR, debajo del modelo, y los puntos de posición -->
+      <div id="equipAction">
+        <button id="equipBtn" class="big">EQUIPAR</button>
+        <div id="equipDots"></div>
+      </div>
     </div>
     <div id="equipLock" hidden>
       <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4.5" y="10" width="15" height="11" rx="2" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="#000"/></svg>
@@ -209,8 +214,6 @@
         <div class="stat"><span>CADENCIA</span><div id="statCadencia" class="bar"><i></i></div></div>
         <div class="stat"><span>CALOR</span><div id="statCalor" class="bar"><i></i></div></div>
       </div>
-      <button id="equipBtn" class="big">EQUIPAR</button>
-      <div id="equipDots"></div>
     </div>
   </div>
 
