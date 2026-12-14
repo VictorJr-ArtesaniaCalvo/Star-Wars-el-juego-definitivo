@@ -16,15 +16,13 @@ registerSW({
 const buildEl = document.getElementById('build');
 if (buildEl) buildEl.textContent = 'Versión ' + __BUILD__;
 
-// Sonido «ligero» (ajuste del menú de pruebas, encendido por defecto): el sonido del juego se crea a 32.000 muestras por segundo en
+// Sonido «ligero» (siempre; Víctor lo prefirió a la calidad completa): el sonido del juego se crea a 32.000 muestras por segundo en
 // vez de 48.000. Los sonidos ya cargados ocupan un tercio menos de memoria (en el iPhone, la falta de memoria cierra la web) y solo
 // se pierden tonos agudísimos (por encima de 16.000 Hz) que casi no se oyen. Se hace antes de que se cree el sonido del juego.
 lightAudio();
 function lightAudio() {
-  let on = true;
-  try { on = JSON.parse(localStorage.getItem('geonosis.settings.v1') ?? '{}').lightAudio !== false; } catch { /* por defecto, ligero */ }
   const Native = window.AudioContext;
-  if (!on || !Native) return;
+  if (!Native) return;
   const Light = function (opts?: AudioContextOptions) {
     try { return new Native({ ...opts, sampleRate: 32000 }); } catch { return new Native(opts); } // si el navegador no deja, el normal
   } as unknown as typeof AudioContext;

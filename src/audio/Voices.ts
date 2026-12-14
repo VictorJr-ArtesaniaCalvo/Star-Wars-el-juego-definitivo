@@ -18,11 +18,11 @@ export const RADIO_FILTERS: Record<VoiceFilter, FilterSetup> = {
   // graves/agudos: frecuencias de corte (Hz) · medios: realce en dB (suena metálico) · saturación: 1 = nada, 6 = mucha · compresión: 1 = nada, 20 = mucha
   // estática: volumen del siseo de fondo · clic: volumen del clic de la radio · volumen: de la voz ya filtrada
   // radio: comunicaciones de la cañonera (tomas 2A y 2B), más marcado · casco: el comando dentro de su casco (toma 5), más suave
-  // valores de Víctor (panel de ajuste, sin estática de fondo)
-  radio: { graves: 480, agudos: 3000, medios: 8, saturacion: 3.1, compresion: 10, estatica: 0, clic: 1, volumen: 1.15 },
-  casco: { graves: 340, agudos: 4600, medios: 5, saturacion: 3, compresion: 7.5, estatica: 0, clic: 0.5, volumen: 1.05 },
-  // piloto de la cañonera Tres-Siete (cinemática de paso a la arena): más marcado que «radio», como pidió Víctor (banda más estrecha, más saturado y con algo de estática de fondo)
-  piloto: { graves: 650, agudos: 2500, medios: 10, saturacion: 4.6, compresion: 12, estatica: 0.012, clic: 1.2, volumen: 1.2 },
+  // valores de Víctor (panel de ajuste, 2026-12-14; sin estática de fondo salvo un poco en el piloto)
+  radio: { graves: 480, agudos: 5200, medios: 2, saturacion: 1, compresion: 6, estatica: 0, clic: 0.3, volumen: 1.15 },
+  casco: { graves: 350, agudos: 5000, medios: 2, saturacion: 1, compresion: 5.5, estatica: 0, clic: 0.2, volumen: 1.05 },
+  // piloto de la cañonera Tres-Siete (cinemática de paso a la arena): más marcado que «radio» (banda más estrecha y algo de estática de fondo); valores de Víctor
+  piloto: { graves: 650, agudos: 2500, medios: 4, saturacion: 1, compresion: 8.5, estatica: 0.01, clic: 0.35, volumen: 1.2 },
 };
 
 /** Volumen de la ráfaga de estática tras el golpe al casco (toma 5): va aparte de la estática de fondo, para que suene aunque esta sea 0. */

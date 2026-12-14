@@ -314,7 +314,6 @@ export class AudioEngine {
   prefetchAmbience(s: AmbScene) { this.ambience.prefetch(s); }
 
   /** Modo de pruebas: ambiente nuevo (audios de Víctor) o el de antes (generado). */
-  setNewAmbience(on: boolean) { this.ambience.setEnabled(on); }
 
   /** Se acaba de programar la próxima ráfaga de polvo: empieza dentro de `inSec` s con fuerza `k`. Con las ráfagas grabadas, su golpe
    *  más fuerte coincide con la ráfaga que se ve (empiezan a sonar antes, con su subida). */

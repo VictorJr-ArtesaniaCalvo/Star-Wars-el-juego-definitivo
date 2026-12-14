@@ -13,9 +13,9 @@ import { Howler } from 'howler';
 /** Valores ajustables (panel del modo de pruebas: «AJUSTAR SONIDO DE LAS NAVES», con «Copiar valores»). */
 export const SHIP_SOUND = {
   /** Volumen de los motores de la Venator. */
-  motores: 0.5,
+  motores: 0.45,
   /** Volumen de los disparos de las naves. */
-  disparos: 0.35,
+  disparos: 0.2,
   /** En la arena (sin naves a la vista): cuánto bajan los disparos (1 = igual que en el cañón). */
   arena: 0.4,
 };

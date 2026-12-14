@@ -75,7 +75,6 @@ export class Ambience {
   private scene: AmbScene | null = null;
   private timer = 0;
   private lastGust = '';
-  private enabled = true;
   private swell = 0;
   private base = '';
   private info: Record<string, Info> = {};
@@ -140,22 +139,9 @@ export class Ambience {
   }
 
   /** ¿Hay ráfagas grabadas para esta escena? (si no, suena la generada de antes) */
-  hasGusts(scene: AmbScene) { return this.enabled && this.ready && !!this.clips.get(scene === 'canyon' ? 'amb_canon_rafaga' : 'amb_arena_rafaga')?.length; }
+  hasGusts(scene: AmbScene) { return this.ready && !!this.clips.get(scene === 'canyon' ? 'amb_canon_rafaga' : 'amb_arena_rafaga')?.length; }
   /** ¿Suena el ambiente nuevo? (si no, el viento generado de antes) */
-  get active() { return this.enabled && this.ready; }
-
-  /** Modo de pruebas: alterna entre los audios nuevos y los sonidos generados de antes (con fundido, sin cortes). */
-  setEnabled(on: boolean) {
-    this.enabled = on;
-    if (!this.ctx || !this.out) return;
-    const t = this.ctx.currentTime;
-    for (const [node, to] of [[this.out, on ? AMB_VOLUME : 0], [this.gustOut!, on ? GUST_LEVEL : 0]] as const) {
-      const v = node.gain.value;
-      node.gain.cancelScheduledValues(t);
-      node.gain.setValueAtTime(v, t);
-      node.gain.linearRampToValueAtTime(to, t + 1.5);
-    }
-  }
+  get active() { return this.ready; }
 
   /** Cambia de escena con fundido cruzado (la primera vez, entra con un fundido suave desde el silencio). */
   setScene(scene: AmbScene) {
@@ -231,7 +217,7 @@ export class Ambience {
       if (bed.next < now + 1.5) this.startPass(bed, Math.max(bed.next, now + 0.05), true);
       bed.mix.gain.setTargetAtTime(MIX_VIENTO[bed.mixKey], now, 0.2); // sigue al panel de mezcla
     }
-    if (this.gustOut && this.enabled) this.gustOut.gain.setTargetAtTime(GUST_LEVEL * MIX_VIENTO.rafagas, now, 0.2);
+    if (this.gustOut) this.gustOut.gain.setTargetAtTime(GUST_LEVEL * MIX_VIENTO.rafagas, now, 0.2);
   }
 
   /** El fondo sube un poco mientras sopla una ráfaga (k de 0 a 1). */

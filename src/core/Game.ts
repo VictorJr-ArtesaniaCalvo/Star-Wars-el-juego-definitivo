@@ -132,7 +132,7 @@ export class Game {
       id: 'mixViento', titulo: 'MEZCLA: VIENTO', valores: MIX_VIENTO, copia: 'MEZCLA VIENTO', cambio: () => this.audio.mixChanged(),
       campos: [['fondoCanon', 'Fondo del cañón', 0, 3, 0.05], ['fondoTunel', 'Fondo del túnel', 0, 3, 0.05], ['fondoArena', 'Fondo de la arena', 0, 3, 0.05],
         ['rafagas', 'Ráfagas grabadas', 0, 3, 0.05], ['subida', 'Subida del fondo con cada ráfaga', 0, 3, 0.05],
-        ['antesFondo', 'Viento generado («Antes»)', 0, 3, 0.05], ['antesRafaga', 'Golpe de ráfaga generado', 0, 3, 0.05]],
+        ['antesFondo', 'Viento generado (si faltan los audios)', 0, 3, 0.05], ['antesRafaga', 'Golpe de ráfaga generado (arena)', 0, 3, 0.05]],
     }),
     combate: new ValuesTuner({
       id: 'mixCombate', titulo: 'MEZCLA: COMBATE', valores: MIX_COMBATE, copia: 'MEZCLA COMBATE', cambio: () => this.audio.mixChanged(),
@@ -349,7 +349,6 @@ export class Game {
     this.audio.setVolume(this.settings.data.volume);
     this.audio.setSfxVolume(this.settings.data.sfxVolume);
     this.audio.setMusicVolume(this.settings.data.musicVolume);
-    this.audio.setNewAmbience(this.settings.data.newAmbience !== false); // modo de pruebas: comparar el ambiente nuevo con el de antes
     // Ultra: se dibuja con resplandor (bloom) en las luces fuertes
     if (q.bloom && !this.composer) {
       const w = window.innerWidth, h = window.innerHeight;

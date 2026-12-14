@@ -13,13 +13,6 @@ export interface SettingsData {
   testRound: number;
   invincible: boolean;
   showFps: boolean;
-  /** Ambiente: los audios de Víctor (true) o el viento generado de antes (false), para comparar. */
-  newAmbience: boolean;
-  /**
-   * Sonido «ligero» (true): todo se reproduce a 32.000 muestras por segundo en vez de 48.000. Ocupa un tercio menos de memoria y solo
-   * quita tonos agudísimos que casi no se oyen (por encima de 16.000 Hz). Se aplica al abrir el juego (el interruptor recarga).
-   */
-  lightAudio: boolean;
   /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando o el clon normal de fase I. */
   character: 'commando' | 'clone';
 }
@@ -36,8 +29,6 @@ const DEFAULTS: SettingsData = {
   testRound: 1,
   invincible: false,
   showFps: false,
-  newAmbience: true,
-  lightAudio: true,
   character: 'commando',
 };
 
