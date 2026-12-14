@@ -1,9 +1,9 @@
 import type { TrooperModel } from '../player/commandoModel';
 
-// Retoques de la postura de los personajes en la pantalla EQUIPO (apartado PERSONAJE), encima de su animación de reposo.
-// Uno por personaje (clon comando y Soldado Clon Fase 1). Se ajustan en directo con el panel «AJUSTAR POSTURA DE LOS PERSONAJES»
+// Retoques de la postura de los personajes en la pantalla EQUIPO, encima de su animación de reposo.
+// Uno por personaje (clon comando y Soldado Clon Fase 1, en PERSONAJE) y uno por cada clon de la escuadra (REFUERZOS). Se ajustan en directo con el panel «AJUSTAR POSTURA DE LOS PERSONAJES»
 // del menú oculto de pruebas (src/ui/PoseTuner.ts); «Copiar valores» da los números para dejarlos fijos aquí.
-// Solo se usan en EQUIPO (las cinemáticas y los refuerzos no cambian; decidido con Víctor).
+// Solo se usan en EQUIPO (las cinemáticas no cambian; decidido con Víctor).
 
 /** Giro extra de cada parte (grados), con ejes del personaje: [adelante/atrás, girar, a los lados]; y el arma respecto a la mano derecha. */
 export interface PoseTweak {
@@ -12,8 +12,15 @@ export interface PoseTweak {
   arma: { pos: [number, number, number]; rot: [number, number, number] };
 }
 
-// Valores de Víctor (2026-12-14).
-export const EQUIP_POSE: Record<TrooperModel, PoseTweak> = {
+/** A quién se aplica: los dos personajes y los tres clones de la escuadra de refuerzos (1 detrás a la izquierda, 2 agachado delante, 3 a la derecha). */
+export type PoseKey = TrooperModel | 'refuerzo1' | 'refuerzo2' | 'refuerzo3';
+export const SQUAD_POSE_KEYS: PoseKey[] = ['refuerzo1', 'refuerzo2', 'refuerzo3'];
+export const isSquadKey = (k: PoseKey) => k.startsWith('refuerzo');
+
+const empty = (): PoseTweak => ({ huesos: {}, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } });
+
+// Personajes: valores de Víctor (2026-12-14). Refuerzos: tal cual la animación (Víctor los ajustará).
+export const EQUIP_POSE: Record<PoseKey, PoseTweak> = {
   commando: {
     huesos: {
       hips: [-3, 0, 0], spine: [-12, 0, 0], chest: [17, 0, 0], neck: [-25, 0, 0], head: [5, 0, 0],
@@ -30,6 +37,9 @@ export const EQUIP_POSE: Record<TrooperModel, PoseTweak> = {
     },
     arma: { pos: [-0.026, 0.012, -0.06], rot: [0, 0, 0] },
   },
+  refuerzo1: empty(),
+  refuerzo2: empty(),
+  refuerzo3: empty(),
 };
 
 /** Partes del cuerpo que se pueden retocar (nombres de los huesos del comando; en el clon apuntan a los suyos), de padres a hijos. */

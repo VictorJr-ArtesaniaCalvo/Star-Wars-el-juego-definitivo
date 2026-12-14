@@ -1,23 +1,25 @@
-import type { TrooperModel } from '../player/commandoModel';
-import { EQUIP_POSE, POSE_GROUPS, type PoseTweak } from './equipPose';
+import { EQUIP_POSE, POSE_GROUPS, type PoseKey, type PoseTweak } from './equipPose';
 
 // Panel del modo de pruebas para retocar la postura de los personajes de la pantalla EQUIPO (encima de su animación de reposo,
-// que sigue moviéndose): girar cada parte del cuerpo y mover/girar el arma. Un ajuste para el clon comando y otro para el
-// Soldado Clon Fase 1. «Copiar valores» da los números para dejarlos fijos en `EQUIP_POSE` (src/ui/equipPose.ts).
+// que sigue moviéndose): girar cada parte del cuerpo y mover/girar el arma. Un ajuste para el clon comando, otro para el
+// Soldado Clon Fase 1 y uno para cada clon de la escuadra de refuerzos. «Copiar valores» da los números para dejarlos fijos en `EQUIP_POSE` (src/ui/equipPose.ts).
 
 export interface PoseTunerHooks {
   /** Enseña a este personaje en EQUIPO. */
-  setKind: (k: TrooperModel) => void;
+  setKind: (k: PoseKey) => void;
   /** Vista: girado a un ángulo fijo (rad; 0 = de frente) o girando solo (null). */
   view: (yaw: number | null) => void;
   /** ¿Tiene este personaje esa parte? */
-  hasPart: (k: TrooperModel, bone: string) => boolean;
+  hasPart: (k: PoseKey, bone: string) => boolean;
   /** Se cierra el panel (se queda en EQUIPO). */
   close: () => void;
 }
 
 const ARMA = '__arma';
-const NAMES: Record<TrooperModel, string> = { commando: 'Clon comando', clone: 'Soldado Clon Fase 1' };
+const NAMES: Record<PoseKey, string> = {
+  commando: 'Clon comando', clone: 'Soldado Clon Fase 1',
+  refuerzo1: 'Detrás izquierda', refuerzo2: 'Agachado delante', refuerzo3: 'Derecha',
+};
 const BONE_FIELDS: Array<[string, number]> = [['Inclinar adelante / atrás (°)', 0], ['Girar (°)', 1], ['Inclinar a los lados (°)', 2]];
 const GUN_FIELDS: Array<[string, 'pos' | 'rot', number, number, number]> = [
   ['Mover: a la derecha +', 'pos', 0, 0.3, 0.002], ['Mover: arriba +', 'pos', 1, 0.3, 0.002], ['Mover: hacia atrás +', 'pos', 2, 0.4, 0.002],
@@ -28,7 +30,7 @@ const round = (v: number, step: number) => +(Math.round(v / step) * step).toFixe
 
 export class PoseTuner {
   private root: HTMLDivElement;
-  private kind: TrooperModel = 'commando';
+  private kind: PoseKey = 'commando';
   private part = 'head';
   private select: HTMLSelectElement;
   private fields: HTMLDivElement;
@@ -39,7 +41,10 @@ export class PoseTuner {
     d.hidden = true;
     d.innerHTML = `
       <div class="ht-head"><b>POSTURA EN EQUIPO</b><button data-a="close">✕</button></div>
+      <div class="ht-sub">PERSONAJE</div>
       <div class="ht-seg"><button data-kind="commando">${NAMES.commando}</button><button data-kind="clone">${NAMES.clone}</button></div>
+      <div class="ht-sub">REFUERZOS</div>
+      <div class="ht-seg"><button data-kind="refuerzo1">${NAMES.refuerzo1}</button><button data-kind="refuerzo2">${NAMES.refuerzo2}</button><button data-kind="refuerzo3">${NAMES.refuerzo3}</button></div>
       <div class="ht-sub">VISTA</div>
       <div class="ht-seg"><button data-v="0">Frente</button><button data-v="1.571">Lado</button><button data-v="3.142">Detrás</button><button data-v="-1.571">Otro lado</button><button data-v="spin">Girar</button></div>
       <div class="ht-sub">PARTE</div>
@@ -54,7 +59,12 @@ export class PoseTuner {
     this.select = d.querySelector('.pt-part')!;
     this.fields = d.querySelector('.pt-fields')!;
     this.select.addEventListener('change', () => { this.part = this.select.value; this.drawFields(); });
-    d.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => { this.setKind(b.dataset.kind as TrooperModel); hooks.setKind(this.kind); }));
+    d.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => {
+      // primero se enseña (así la lista sabe qué partes tiene) y luego se elige
+      const k = b.dataset.kind as PoseKey;
+      hooks.setKind(k);
+      this.setKind(k);
+    }));
     d.querySelectorAll<HTMLButtonElement>('[data-v]').forEach((b) => b.addEventListener('click', () => {
       d.querySelectorAll<HTMLButtonElement>('[data-v]').forEach((x) => x.classList.toggle('on', x === b));
       hooks.view(b.dataset.v === 'spin' ? null : Number(b.dataset.v));
@@ -137,7 +147,7 @@ export class PoseTuner {
   }
 
   /** Cambia el personaje que se ajusta (también cuando se pasa de uno a otro con las flechas de EQUIPO). */
-  setKind(k: TrooperModel) {
+  setKind(k: PoseKey) {
     if (this.kind === k && !this.root.hidden) return;
     this.kind = k;
     this.refresh();
@@ -149,7 +159,7 @@ export class PoseTuner {
       for (const [b, r] of Object.entries(tw.huesos)) if (r.some((v) => v)) huesos[b] = r.map((v) => round(v, 1));
       return { huesos, arma: { pos: tw.arma.pos.map((v) => round(v, 0.002)), rot: tw.arma.rot.map((v) => round(v, 1)) } };
     };
-    const text = 'POSTURA ' + JSON.stringify({ commando: clean(EQUIP_POSE.commando), clone: clean(EQUIP_POSE.clone) });
+    const text = 'POSTURA ' + JSON.stringify(Object.fromEntries(Object.entries(EQUIP_POSE).map(([k, tw]) => [k, clean(tw)])));
     const out = this.root.querySelector<HTMLTextAreaElement>('.ht-out')!;
     out.value = text;
     const done = () => { btn.textContent = 'Copiado ✓'; setTimeout(() => (btn.textContent = 'Copiar valores'), 1800); };
@@ -158,7 +168,7 @@ export class PoseTuner {
     else fallback();
   }
 
-  show(k: TrooperModel) {
+  show(k: PoseKey) {
     this.kind = k;
     this.root.hidden = false;
     this.root.querySelectorAll<HTMLButtonElement>('[data-v]').forEach((x) => x.classList.toggle('on', x.dataset.v === '0'));
@@ -168,4 +178,7 @@ export class PoseTuner {
   hide() { this.root.hidden = true; }
 
   get open() { return !this.root.hidden; }
+
+  /** A quién se está ajustando. */
+  get current(): PoseKey { return this.kind; }
 }

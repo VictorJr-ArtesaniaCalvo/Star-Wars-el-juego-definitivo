@@ -204,7 +204,7 @@ Antes de empezar cada una: proponer el plan sin tecnicismos y esperar el visto b
 - Documentación detallada de cada función en `README.md`; créditos y licencias en `CRÉDITOS.md` y `assets/CREDITOS.md`.
 
 ## Postura de los personajes en EQUIPO (panel de pruebas)
-- `src/ui/equipPose.ts`: `EQUIP_POSE[kind]` = `{ huesos: { <hueso del comando>: [adelante/atrás, girar, a los lados] (grados) }, arma: { pos (m), rot (grados) } }`; `POSE_GROUPS` (partes con su nombre en español) y `POSE_ORDER` (de padres a hijos). Valores de Víctor fijados el 2026-12-14.
+- `src/ui/equipPose.ts`: `EQUIP_POSE[clave]` (clave = `commando`, `clone` o `refuerzo1/2/3` para los tres clones de REFUERZOS, en el orden de `SQUAD`) = `{ huesos: { <hueso del comando>: [adelante/atrás, girar, a los lados] (grados) }, arma: { pos (m), rot (grados) } }`; `POSE_GROUPS` (partes con su nombre en español) y `POSE_ORDER` (de padres a hijos). Valores de Víctor fijados el 2026-12-14.
 - `CommandoModel.animate(clip, t, loop, leftOnGun, tweak)` (`src/cinematic/actors.ts`): tras la animación gira cada hueso con `turnWorld` sobre los ejes del personaje (x derecha, y arriba, z adelante), luego pone el arma en la mano derecha y le suma el retoque del arma (alrededor del centro del mango, `gripHand`).
 - Solo lo usan los personajes elegibles de EQUIPO › PERSONAJE (`tweak: true` en sus rigs); ni las siluetas bloqueadas ni los refuerzos ni las cinemáticas.
 - `src/ui/PoseTuner.ts`: el panel (personaje, vista fija o girando, parte, deslizadores, poner a cero, «Copiar valores» → «POSTURA {…}»). Lo abre `EquipMenu.openPoseTuner()` (botón `btnTunePose` del menú oculto); con el panel abierto la columna del nombre se oculta (`#equipScreen.posing`) y el modelo se centra en el hueco que queda.

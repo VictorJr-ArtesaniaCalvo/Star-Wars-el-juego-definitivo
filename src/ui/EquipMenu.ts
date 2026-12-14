@@ -4,7 +4,7 @@ import { CommandoModel, trooperReady } from '../cinematic/actors';
 import { getClip } from '../anim/mixamo';
 import { blasterModelData, detonatorModelData } from '../weapons/ViewModel';
 import { BLASTER } from '../weapons/Blaster';
-import { EQUIP_POSE } from './equipPose';
+import { EQUIP_POSE, SQUAD_POSE_KEYS, isSquadKey, type PoseKey } from './equipPose';
 import { PoseTuner } from './PoseTuner';
 import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 
@@ -50,8 +50,8 @@ interface Item {
   stats?: typeof WEAPON_STATS;
   /** Clones animados (reposo de Mixamo), con un desfase para que no se muevan igual. */
   /** `freeHands`: las manos tal cual vienen de la animación (la izquierda no se lleva al arma). */
-  /** `tweak`: con los retoques de postura de su personaje (EQUIP_POSE; solo los personajes elegibles). */
-  rigs?: Array<{ m: CommandoModel; phase: number; clip?: string; freeHands?: boolean; tweak?: boolean }>;
+  /** `tweak`: con los retoques de postura de ese personaje o clon de la escuadra (EQUIP_POSE; los bloqueados no tienen). */
+  rigs?: Array<{ m: CommandoModel; phase: number; clip?: string; freeHands?: boolean; tweak?: PoseKey }>;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -107,7 +107,7 @@ export class EquipMenu {
   private poseTuner = new PoseTuner({
     setKind: (k) => this.showKind(k),
     view: (yaw) => { this.holdYaw = yaw !== null; if (yaw !== null) this.yaw = yaw; },
-    hasPart: (k, bone) => !!this.items.find((i) => i.id === k)?.rigs?.[0]?.m.debugBones[bone],
+    hasPart: (k, bone) => !!this.items.flatMap((i) => i.rigs ?? []).find((r) => r.tweak === k)?.m.debugBones[bone],
     close: () => this.stopPosing(),
   });
   private holdYaw = false;
@@ -180,8 +180,13 @@ export class EquipMenu {
     this.holdYaw = false;
   }
 
-  /** Enseña a ese personaje (panel de postura). */
-  private showKind(k: TrooperModel) {
+  /** Enseña a ese personaje o a la escuadra de refuerzos (panel de postura). */
+  private showKind(k: PoseKey) {
+    if (isSquadKey(k)) {
+      if (this.cat !== 'companeros') this.openCat('companeros');
+      if (this.index !== 0) { this.index = 0; this.show(0); }
+      return;
+    }
     if (this.cat !== 'personaje') this.openCat('personaje');
     const i = this.items.findIndex((x) => x.id === k);
     if (i >= 0 && i !== this.index) { this.index = i; this.show(0); }
@@ -204,6 +209,12 @@ export class EquipMenu {
     $('equipTitle').textContent = TITLES[cat];
     document.querySelectorAll<HTMLButtonElement>('#equipNav [data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat));
     this.show(0);
+    // con el panel de postura abierto, pasa a ajustar lo que se ve
+    if (this.poseTuner.open) {
+      const cur = this.poseTuner.current;
+      if (cat === 'companeros' && !isSquadKey(cur)) this.poseTuner.setKind('refuerzo1');
+      else if (cat === 'personaje' && isSquadKey(cur)) this.poseTuner.setKind(this.items[this.index]?.id ?? 'commando');
+    }
   }
 
   private equippedCharacter(): TrooperModel { return this.settings.data.character === 'clone' ? 'clone' : 'commando'; }
@@ -246,7 +257,7 @@ export class EquipMenu {
         if (ref) m.calibrateGrip(ref, 0);
         m.group.rotation.y = Math.PI; // de cara a la cámara
         if (locked) silhouette(m.group);
-        return [{ m, phase, freeHands: true, tweak: !locked }]; // manos tal cual la animación (Víctor), con los retoques de postura
+        return [{ m, phase, freeHands: true, tweak: locked ? undefined : kind }]; // manos tal cual la animación (Víctor), con los retoques de postura
       };
       const item = (name: string, kind: TrooperModel, locked: boolean, phase: number, id?: TrooperModel): Item => {
         const rigs = one(kind, locked, phase)!;
@@ -278,7 +289,7 @@ export class EquipMenu {
             m.group.rotation.y = Math.atan2(-dx, -dz); // el modelo mira a −z
             if (locked) silhouette(m.group);
             g.add(m.group);
-            rigs.push({ m, phase: seed + i * 1.7, clip, freeHands: true });
+            rigs.push({ m, phase: seed + i * 1.7, clip, freeHands: true, tweak: locked ? undefined : SQUAD_POSE_KEYS[i] });
           });
         }
         return { name: locked ? '???' : 'Escuadra de clones', locked, obj: g, rigs };
@@ -324,7 +335,7 @@ export class EquipMenu {
     if (!it.rigs) return;
     for (const r of it.rigs) {
       const clip = getClip(r.clip ?? MENU_IDLE, r.m.kind) ?? getClip('Rifle_Idle', r.m.kind);
-      if (clip) r.m.animate(clip, t + r.phase, true, r.freeHands ? 0 : 1, r.tweak ? EQUIP_POSE[r.m.kind] : undefined);
+      if (clip) r.m.animate(clip, t + r.phase, true, r.freeHands ? 0 : 1, r.tweak ? EQUIP_POSE[r.tweak] : undefined);
     }
   }
 
