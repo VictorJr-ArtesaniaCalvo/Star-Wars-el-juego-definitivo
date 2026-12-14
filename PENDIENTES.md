@@ -1,0 +1,77 @@
+# PENDIENTES.md — Plan de Víctor para el juego de oleadas en Geonosis
+
+Lista guardada el 2026-12-14 para ir desarrollándola **poco a poco, por partes y solo cuando Víctor lo pida**.
+- Nada de esto se hace por iniciativa propia: antes de cada parte, proponer el plan sin tecnicismos y esperar su visto bueno.
+- Lo marcado **(Sugerencia)** hay que **valorarlo con Víctor antes de hacerlo**.
+- Al terminar una parte, marcarla aquí con ✅ (y pasarla a CLAUDE.md si es algo importante).
+- Las notas en cursiva *(Nota: …)* son mías: el estado actual del juego que conviene tener en cuenta al llegar a ese punto.
+
+## Reglas generales
+- Prioridad: que siga fluido en el iPhone (PWA), con controles táctiles y con mando.
+- El modo pruebas (ronda movida a mano, etc.) NO cuenta para récords, puntos ni pantalla de resultados.
+- Fidelidad a Star Wars: sin fogonazo en la punta del cañón al disparar; el disparo es solo el rayo.
+  - **Quitar el destello de la punta del arma** (confirmado por Víctor el 2026-12-14): hoy el arma en primera persona lo tiene (`flashSprite` en `src/weapons/ViewModel.ts`). Hacerlo cuando Víctor lo pida.
+- Los ajustes de calidad gráfica ya están hechos.
+
+## Escenario y cinemáticas
+- Revisar algunas tomas de la cinemática inicial.
+- Ajustar la duración del momento del disparo en la segunda cinemática (toma 2 del paso a la arena: el comando dispara arrodillado tras la caja).
+
+## Progresión y personalización
+- Sistema de puntos permanente: al acabar la partida, puntos según las rondas aguantadas.
+- Menú de mejoras fuera de la partida: mejorar las armas de forma permanente y también las estadísticas de los clones compañeros.
+- Skins del clon comando elegibles desde el menú principal (las skins las aportará Víctor), desbloqueables con puntos.
+- Armas elegibles y desbloqueables con puntos: buscar modelos y efectos de disparo; decidir cómo funciona la mirilla del francotirador.
+- Granadas elegibles: electroshock y otros tipos de detonador térmico.
+
+## Enemigos
+- B1: aparecen en masa y avanzan en pelotones, con algo de libertad pero sin desagruparse mucho. B2 y droidekas, más sueltos.
+- B2: de vez en cuando, en vez de disparar, lanzan un cohete de muñeca en parábola, con aviso sonoro e indicador en el suelo de dónde va a caer.
+- Nuevo enemigo: geonosianos voladores que atacan desde arriba.
+- Pasadas ocasionales de droides buitre en vuelo rasante disparando, que obliguen a cubrirse.
+- Jefe cada cinco rondas, por ejemplo un droide araña enano, con mucha vida y un punto débil.
+- ✅ Voces de los B1: ya están hechas (`src/audio/DroidVoices.ts`), confirmado por Víctor.
+
+## Clones compañeros
+- Aparecen dos al principio; si mueren, se reponen entre oleadas con puntos.
+- Tienen la mitad de vida y hacen la mitad de daño que el jugador.
+- Siguen al jugador con independencia parcial dentro de un rango (como los B1 en pelotón).
+- Pequeña barra de vida encima de cada uno.
+- Botón para alternar órdenes: «seguidme» / «mantened posición».
+
+## Jugabilidad
+- Enfriado activo del bláster: al sobrecalentarse, pulsar en el momento justo lo enfría antes; si se falla, tarda más.
+- Golpe cuerpo a cuerpo (culatazo).
+- (Sugerencia) Coberturas que se desgastan con los disparos.
+- (Sugerencia) Niveles de dificultad (fácil, normal, difícil) que cambien la cantidad de droides o el daño.
+
+## Modos y retos
+- Reto diario: una partida con una condición especial (solo granadas, el doble de B2…) y su propio récord.
+- (Sugerencia) Logros tipo «aguanta diez rondas sin granadas» que den puntos extra.
+
+## Sensación de juego y efectos (todo Sugerencia)
+- Vibración de pantalla corta y suave, más fuerte con explosiones cercanas.
+- Ligero retroceso de cámara al disparar.
+- Marcador de acierto y otro de destrucción, cada uno con su sonido.
+- Al recibir daño: bordes de pantalla en rojo y sonido apagado un instante.
+- Pocas chispas al impactar, que desaparezcan rápido.
+- Bláster que brilla en rojo y sisea al sobrecalentarse.
+- Música que sube de intensidad durante la oleada y se calma al acabar.
+- Eco de las explosiones en el cañón.
+- Cámara lenta de medio segundo al destruir el último droide de la ronda.
+- Vibración **del mando** al recibir daño o con explosiones cercanas (solo mando: Safari no deja que una web haga vibrar el iPhone; decidido con Víctor).
+
+## Menús e interfaz (todo Sugerencia)
+- Menús con transiciones suaves, sonido al pulsar y tipografía estilo Star Wars coherente en todo el juego.
+- Menú de pausa con sensibilidad, volumen de música y de efectos, e invertir controles.
+- Pantalla de resultados al acabar: rondas, droides destruidos, precisión, granadas usadas y mejor récord.
+- Primera oleada como tutorial con mensajes por radio, sin carteles grandes.
+- Rótulo «Oleada X» con una frase por radio, e indicador en el borde de la pantalla de por dónde vienen los enemigos.
+- Marcas de quemado en las coberturas, restos de droides que se quedan un rato y polvo rojizo en las explosiones.
+
+## Descartado (no proponer)
+- Sustituir la Lucrehulk por una Acclimator estrellada y quitar el castillo del fondo (Víctor: ignorar; la Lucrehulk y el castillo ya no están).
+- Fogonazo en el cañón al disparar.
+- B1 que se arrastran sin piernas, medidor de racha con apoyo especial, eventos aleatorios (tormenta de arena, oleadas por flancos).
+- Estado de derribado con reanimación, torreta fija en la lanzadera, curación con bacta.
+- Visor del casco con daños, francotirador droide, droides comando que flanquean, atardecer progresivo, radio con interferencias, récords compartidos.

@@ -18,7 +18,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,jpg,svg,wasm,glb,ktx2,mp3,ogg,bin,json}'],
         // las imágenes y modelos que tienen versión comprimida (.ktx2 / .ktx2.glb) no se guardan para jugar sin conexión:
-        // solo se descargan si la comprimida fallara o se eligen «Originales» en el menú de pruebas
+        // solo se descargan si la comprimida fallara
         globIgnores: [
           'models/b1-atlas.jpg', 'models/b2-atlas.jpg', 'models/laat-*.jpg', 'models/blaster-color.jpg', 'models/clone/*.jpg',
           'textures/*.jpg', 'particles/atlas.png',

@@ -20,8 +20,6 @@ export interface SettingsData {
    * quita tonos agudísimos que casi no se oyen (por encima de 16.000 Hz). Se aplica al abrir el juego (el interruptor recarga).
    */
   lightAudio: boolean;
-  /** texturas comprimidas (KTX2): menos memoria gráfica. Menú de pruebas; al cambiar, recarga */
-  compressedTextures: boolean;
 }
 
 const KEY = 'geonosis.settings.v1';
@@ -38,7 +36,6 @@ const DEFAULTS: SettingsData = {
   showFps: false,
   newAmbience: true,
   lightAudio: true,
-  compressedTextures: true,
 };
 
 export class Settings {

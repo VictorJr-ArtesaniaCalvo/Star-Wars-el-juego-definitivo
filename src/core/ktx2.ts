@@ -12,19 +12,12 @@ import type { GLTFParser } from 'three/addons/loaders/GLTFLoader.js';
 // la memoria normal (si no, ocuparía casi lo mismo que se ahorra). Esa copia solo hace falta si Safari vacía la memoria del dibujo:
 // entonces se vuelve a cargar (del almacén de la app, sin conexión) antes de que el juego siga (`restoreFreedTextures`).
 //
-// Si una KTX2 no carga, se usa la imagen original de siempre. En el menú de pruebas, «Texturas: Comprimidas / Originales»
-// permite compararlas (se guarda en los ajustes y recarga).
+// Siempre se usan las comprimidas (decisión de Víctor). Solo si una KTX2 no carga, se usa en silencio la imagen original.
 
 let ktx2: KTX2Loader | null = null;
 
-/** ¿Usar las texturas comprimidas? (ajuste del menú de pruebas; por defecto, sí) */
-function wanted(): boolean {
-  try { return JSON.parse(localStorage.getItem('geonosis.settings.v1') ?? '{}').compressedTextures !== false; } catch { return true; }
-}
-
 /** Se llama una vez, justo después de crear el dibujador (necesita saber qué formatos entiende la tarjeta gráfica). */
 export function initKtx2(renderer: THREE.WebGLRenderer, base: string) {
-  if (!wanted()) return;
   try {
     ktx2 = new KTX2Loader().setTranscoderPath(`${base}basis/`).detectSupport(renderer);
   } catch (e) {
