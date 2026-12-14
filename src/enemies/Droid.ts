@@ -31,6 +31,10 @@ const LIFT = 0.08; // el cuerpo sólido flota un poco sobre el suelo para no eng
 
 // Un droide: aspecto, cuerpo sólido (recibe disparos) y cerebro. Se reutilizan siempre
 // los mismos (reserva) para no cargar el móvil creando y destruyendo objetos.
+/** Grupo de choque de los B1 (bit 2) y filtro con el que se mueven los de un pelotón: chocan con todo menos con otros B1. */
+const B1_GROUPS = 0x0002ffff;
+const SQUAD_MOVE_GROUPS = 0xfffffffd;
+
 export class Droid {
   readonly group: THREE.Mesh;
   readonly body: RAPIER.RigidBody;
@@ -96,6 +100,7 @@ export class Droid {
     this.body = physics.createRigidBody(rapier.RigidBodyDesc.kinematicPositionBased());
     this.collider = physics.createCollider(rapier.ColliderDesc.capsule(Math.max(0.05, k.height / 2 - k.radius), k.radius), this.body);
     this.collider.setEnabled(false);
+    if (this.kind === 'b1') this.collider.setCollisionGroups(B1_GROUPS);
     if (this.kind === 'droideka') {
       // Escudo: una burbuja azul translúcida alrededor del droideka desplegado
       // Una esfera perfecta que envuelve a todo el droideka desplegado (con cañones y patas): se calcula a partir de su modelo
@@ -281,7 +286,8 @@ export class Droid {
       // El cuerpo sólido ajusta el movimiento para no atravesar rocas, muros ni a otros droides.
       const nx0 = s.x + this.out.dx, nz0 = s.z + this.out.dz;
       const dy = groundHeight(nx0, nz0) - s.y;
-      this.controller.computeColliderMovement(this.collider, { x: this.out.dx, y: dy, z: this.out.dz });
+      // los B1 de un pelotón no se empujan entre ellos (la formación ya los separa): si se empujaran, el cálculo de choques se multiplica
+      this.controller.computeColliderMovement(this.collider, { x: this.out.dx, y: dy, z: this.out.dz }, undefined, this.brain.squad ? SQUAD_MOVE_GROUPS : undefined);
       const m = this.controller.computedMovement();
       // nunca fuera de la zona de juego (en la arena: el suelo ovalado y los túneles de las puertas)
       if (walkable(s.x + m.x, s.z + m.z, 0.3)) { s.x += m.x; s.z += m.z; }

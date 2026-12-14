@@ -1,5 +1,5 @@
 import { GameEntity, ObstacleAvoidanceBehavior, SeekBehavior, Vector3 as YVec, Vehicle } from 'yuka';
-import type { Obstacle } from '../world/rocks';
+import { footRadius, type Obstacle } from '../world/rocks';
 import { walkable, zoneObstacles } from '../world/zone';
 
 // PELOTÓN GENÉRICO: un grupo que sigue a un GUÍA INVISIBLE en formación.
@@ -78,7 +78,7 @@ function obstaclesForGuide() {
   guideObstacles = zoneObstacles().filter((o) => o.radius >= 0.7).map((o) => {
     const e = new GameEntity();
     e.position.set(o.x, 0, o.z);
-    e.boundingRadius = o.radius + 0.6;
+    e.boundingRadius = footRadius(o) + 0.6;
     return e;
   });
   return guideObstacles;
@@ -227,6 +227,14 @@ export class Squad<M> {
         else g.position.set(x0, 0, z0);
       }
     } else g.velocity.set(0, 0, 0);
+    // el guía nunca se queda dentro de una roca (si no, los sitios de alrededor caerían dentro y los droides se atascarían)
+    for (const o of this.near) {
+      const dx = g.position.x - o.x, dz = g.position.z - o.z, l = Math.hypot(dx, dz), r = footRadius(o) + 0.8;
+      if (l < r && l > 0.01) {
+        const nx = o.x + (dx / l) * r, nz = o.z + (dz / l) * r;
+        if (walkable(nx, nz, 0.3)) g.position.set(nx, 0, nz);
+      }
+    }
     const moved = Math.hypot(g.position.x - x0, g.position.z - z0);
     this.guideSpeed = moved / Math.max(dt, 1e-4);
     this.phase += moved * 2.2; // el mismo ritmo de paso que los droides (Droid.update)
@@ -243,7 +251,7 @@ export class Squad<M> {
     this.nearT -= dt;
     if (this.nearT <= 0) {
       this.nearT = 0.5;
-      this.near = zoneObstacles().filter((o) => Math.hypot(o.x - this.x, o.z - this.z) < o.radius + 12);
+      this.near = zoneObstacles().filter((o) => Math.hypot(o.x - this.x, o.z - this.z) < footRadius(o) + 12);
     }
     const J = this.opts.jitter;
     for (const m of this.members) {
@@ -252,7 +260,7 @@ export class Squad<M> {
       const w = this.localToWorld(s.lx + Math.sin(this.t * 0.37 + s.p1) * J, s.lz + Math.sin(this.t * 0.29 + s.p2) * J);
       // si su sitio cae dentro de una roca o cobertura, se aparta a su borde (la rodea y vuelve a su sitio al otro lado)
       for (const o of this.near) {
-        const dx = w.x - o.x, dz = w.z - o.z, l = Math.hypot(dx, dz), r = o.radius + 0.7;
+        const dx = w.x - o.x, dz = w.z - o.z, l = Math.hypot(dx, dz), r = footRadius(o) + 0.7;
         if (l < r) {
           const k = l > 0.01 ? r / l : 0;
           w.x = l > 0.01 ? o.x + dx * k : o.x + r;
@@ -268,6 +276,23 @@ export class Squad<M> {
         w.z = this.z + (w.z - this.z) * k;
       }
       s.wx = w.x; s.wz = w.z;
+    }
+    // dos sitios nunca quedan pegados (pasa si dos caen en el mismo borde de una roca): se separan
+    // (si se empujaran entre ellos, además de verse mal, el cálculo de choques se dispara)
+    const minGap = this.spacing * 0.75;
+    const list = this.members.map((m) => this.slots.get(m)!);
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        let dx = b.wx - a.wx, dz = b.wz - a.wz;
+        let l = Math.hypot(dx, dz);
+        if (l >= minGap) continue;
+        if (l < 0.01) { dx = Math.cos(i + j); dz = Math.sin(i + j); l = 1; }
+        const push = (minGap - l) / 2 / l;
+        const ax = a.wx - dx * push, az = a.wz - dz * push, bx = b.wx + dx * push, bz = b.wz + dz * push;
+        if (walkable(ax, az, 0.6)) { a.wx = ax; a.wz = az; }
+        if (walkable(bx, bz, 0.6)) { b.wx = bx; b.wz = bz; }
+      }
     }
   }
 

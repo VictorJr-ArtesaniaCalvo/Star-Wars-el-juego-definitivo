@@ -10,13 +10,26 @@ const ROCK = 0x8a4a30;
 const ROCK_DARK = 0x6a4b3c; // roca oscura marrón (se sigue viendo su textura)
 const ROCK_PALE = 0xa98066; // roca clara de arenisca
 const SPIRE = 0x96502f;
+/** Capas de roca clara (como la arenisca de ROCK_PALE) para algún muro suelto, por variedad de color. */
+const STRATA_PALE = [0xa98066, 0x9c7660, 0xb48a6e, 0x8f6c58, 0xa47c64];
+/** Rocas quitadas (Víctor, 2026-12-14): la roca clara que hacía tapón entre la meseta y las rocas a 40 m al norte de tu sitio (los pelotones se atascaban). */
+const REMOVED_ROCKS = [{ x: -5.27, z: 38.52 }];
+/** Muros de roca pintados de claro para que siga habiendo variedad de colores (el de al lado de la roca quitada). */
+const PALE_WALLS = [{ x: -1.93, z: 38.66 }];
+const near = (list: Array<{ x: number; z: number }>, x: number, z: number) => list.some((p) => Math.hypot(p.x - x, p.z - z) < 0.3);
 const CAP = 0xa8643c;
 // Capas de roca para mesetas y setas
 const STRATA = [0x9a4a2c, 0xb85c36, 0x7e3a22, 0xc0693c, 0x6e3220];
 const PEBBLES = [0x8a5236, 0x6e4630, 0x946040, 0x6a5646, 0xa06a44];
 
 /** Obstáculo del mapa: lo usan los droides para esquivar y para buscar cobertura. */
-export interface Obstacle { x: number; z: number; radius: number; height: number }
+export interface Obstacle {
+  x: number; z: number; radius: number; height: number;
+  /** Radio real a ras de suelo, si es mayor que `radius` (las mesetas se ensanchan abajo). Lo usan los pelotones para no meterse en la roca. */
+  foot?: number;
+}
+/** Hasta dónde llega de verdad la roca a ras de suelo. */
+export const footRadius = (o: Obstacle) => o.foot ?? o.radius;
 export const OBSTACLES: Obstacle[] = [];
 /** Hueco mínimo (m) entre el morro de la cañonera estrellada y el borde de cualquier roca. */
 const NOSE_GAP = 3;
@@ -87,6 +100,46 @@ function hoodooStem(radius: number, height: number, seed: number) {
 }
 
 /** Cobertura de roca en capas: dos o tres losas irregulares apiladas, cada una algo más pequeña y desplazada. Mide w de largo y h de alto. */
+/** Contorno visto desde arriba (envolvente convexa en XZ) de una pieza. */
+function outline(g: THREE.BufferGeometry): Array<[number, number]> {
+  const p = g.attributes.position;
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i < p.count; i++) pts.push([p.getX(i), p.getZ(i)]);
+  pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo: Array<[number, number]> = [], hi: Array<[number, number]> = [];
+  for (const q of pts) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (let i = pts.length - 1; i >= 0; i--) { const q = pts[i]; while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], q) <= 0) hi.pop(); hi.push(q); }
+  return lo.slice(0, -1).concat(hi.slice(0, -1));
+}
+
+/** Mete la capa `g` (centrada en cx, cz) dentro del contorno de la capa de debajo, con un pequeño margen: solo se acercan al centro los puntos que asoman. */
+function tuckInside(g: THREE.BufferGeometry, below: THREE.BufferGeometry, cx: number, cz: number) {
+  const hull = outline(below);
+  const n = hull.length;
+  // distancia con signo al contorno (positiva = dentro); el contorno va en sentido antihorario
+  const inside = (x: number, z: number) => {
+    let d = Infinity;
+    for (let i = 0; i < n; i++) {
+      const [ax, az] = hull[i], [bx, bz] = hull[(i + 1) % n];
+      const ex = bx - ax, ez = bz - az, l = Math.hypot(ex, ez) || 1;
+      d = Math.min(d, ((x - ax) * ez * -1 + (z - az) * ex) / l);
+    }
+    return d;
+  };
+  const MARGIN = 0.08;
+  const p = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    if (inside(x, z) >= MARGIN) continue;
+    let lo = 0, hi = 1; // cuánto se puede alejar del centro sin asomar
+    for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; if (inside(cx + (x - cx) * m, cz + (z - cz) * m) >= MARGIN) lo = m; else hi = m; }
+    p.setXYZ(i, cx + (x - cx) * lo, p.getY(i), cz + (z - cz) * lo);
+  }
+  p.needsUpdate = true;
+  g.computeVertexNormals();
+}
+
 function layeredWall(w: number, h: number, seed: number) {
   const rnd = (() => { let k = seed * 7919; return () => hash(k++, 1, 2, seed); })();
   const layers = h > 1.8 ? 3 : 2;
@@ -95,7 +148,10 @@ function layeredWall(w: number, h: number, seed: number) {
   for (let i = 0; i < layers; i++) {
     const t = (h / layers) * (0.9 + rnd() * 0.3);
     const g = slabGeometry(rnd, rx, rx * (0.28 + rnd() * 0.12), t).toNonIndexed();
-    g.translate(ox, y, (rnd() - 0.5) * 0.25);
+    const oz = (rnd() - 0.5) * 0.25;
+    g.translate(ox, y, oz);
+    // una capa nunca asoma por fuera de la de debajo (si no, desde arriba se ve una punta que sobresale)
+    if (parts.length) tuckInside(g, parts[parts.length - 1], ox, oz);
     parts.push(g);
     y += t * 0.82; rx *= 0.72 + rnd() * 0.2; ox += (rnd() - 0.5) * w * 0.12;
   }
@@ -176,6 +232,8 @@ export function buildRocks(b: Builder) {
     const s = new THREE.Vector3(r * range(0.8, 1.3), r * range(0.55, 0.9), r * range(0.8, 1.3));
     const dn = Math.hypot(x - nose.x, z - nose.z), need = Math.max(s.x, s.z) + NOSE_GAP;
     if (dn < need) { x = nose.x + ((x - nose.x) / dn) * need; z = nose.z + ((z - nose.z) / dn) * need; }
+    // quitada: se gasta el mismo azar para que el resto del mapa no cambie
+    if (near(REMOVED_ROCKS, x, z)) { seed++; range(0, 6.28); range(0.75, 1.1); return; }
     const floor = onFloor(x, z);
     if (floor) OBSTACLES.push({ x, z, radius: Math.max(s.x, s.z) * 0.95, height: s.y * 1.6 });
     b.addHull(boulderGeometry(seed++, r < 1.5 ? 0 : 1), place(x, terrainHeight(x, z) + s.y * 0.3, z, range(0, 6.28), 0, 0, s), rockTone(x, z), range(0.75, 1.1), floor);
@@ -208,7 +266,7 @@ export function buildRocks(b: Builder) {
     range(-0.06, 0.06);
     if (rng() < 0.5) { const x2 = x + w / 2 + 1.2, z2 = z + range(-1, 1); if (onFloor(x2, z2)) { range(1.2, 2.2); range(0, 3); range(-0.2, 0.2); } }
     if (n % 5 < 2) METAL_WALL_SPOTS.push({ x, z, w, h: 1.2, yaw });
-    else b.addStrataHull(layeredWall(w, h, seed++), place(x, terrainHeight(x, z) - 0.15, z, yaw), STRATA, 0.6);
+    else b.addStrataHull(layeredWall(w, h, seed++), place(x, terrainHeight(x, z) - 0.15, z, yaw), near(PALE_WALLS, x, z) ? STRATA_PALE : STRATA, 0.6);
     OBSTACLES.push({ x, z, radius: w * 0.5, height: h });
     n++;
   }
@@ -229,7 +287,7 @@ export function buildRocks(b: Builder) {
     if (!clear(x, z) || Math.hypot(x, z) < 24) continue;
     const r = range(3, 6.5), h = range(3.5, 8);
     const gh = terrainHeight(x, z);
-    OBSTACLES.push({ x, z, radius: r * 0.95, height: h });
+    OBSTACLES.push({ x, z, radius: r * 0.95, height: h, foot: r * 1.4 }); // abajo la meseta llega hasta 1,4 × r (mesaGeometry)
     b.addStrataHull(mesaGeometry(r, h, seed++), place(x, gh - 1, z, range(0, 6.28)), STRATA, 1.7);
     // Un par de rocas caídas a su pie
     for (let k = 0; k < 2; k++) { const a = range(0, 6.28); boulder(x + Math.cos(a) * (r + 1.2), z + Math.sin(a) * (r + 1.2), range(0.8, 1.6)); }
@@ -243,7 +301,7 @@ export function buildRocks(b: Builder) {
     const r = range(0.8, 1.4), h = range(2.0, 3.6), cap = range(1.8, 3.0);
     const gh = terrainHeight(x, z);
     const rot = range(0, 6.28);
-    OBSTACLES.push({ x, z, radius: Math.max(r, cap * 0.55), height: h + 0.8 });
+    OBSTACLES.push({ x, z, radius: Math.max(r, cap * 0.55), height: h + 0.8, foot: Math.max(r * 1.35, cap * 0.55) });
     b.addStrataHull(hoodooStem(r, h, seed++), place(x, gh - 0.4, z, rot), STRATA, 0.9);
     const capGeo = boulderGeometry(seed++);
     b.addHull(capGeo, place(x, gh + h - 0.1, z, rot, 0, 0, new THREE.Vector3(cap, cap * 0.36, cap * range(0.8, 1.1))), CAP, range(0.85, 1.1));

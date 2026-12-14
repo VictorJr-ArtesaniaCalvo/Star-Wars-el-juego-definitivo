@@ -26,7 +26,7 @@ export const PELOTON = {
 
   // --- Formación ---
   /** Separación entre droides (m), al azar entre los dos para cada pelotón. */
-  separacion: [1.5, 2] as [number, number],
+  separacion: [1.75, 2.3] as [number, number], // un 15 % más que al principio (1,5–2 m), pedido por Víctor para que choquen menos
   /** Margen de movimiento libre de cada droide alrededor de su sitio (m), que va cambiando despacio. */
   holgura: 0.35,
   /** Ningún droide se aleja más de esto del guía (m); si alguno se queda atrás, el guía frena o espera. */

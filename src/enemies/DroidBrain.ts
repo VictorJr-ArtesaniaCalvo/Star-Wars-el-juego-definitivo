@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { GameEntity, ObstacleAvoidanceBehavior, SeekBehavior, Vector3 as YVec, Vehicle } from 'yuka';
-import type { Obstacle } from '../world/rocks';
+import { footRadius, type Obstacle } from '../world/rocks';
 import { clampInside, groundHeight, standable, walkable, zoneObstacles } from '../world/zone';
 import type { Effects } from '../weapons/Effects';
 import type { Droid } from './Droid';
@@ -403,7 +403,10 @@ export class DroidBrain {
       // no se acerca a su sitio (una roca o una cobertura en medio): la rodea por el lado más corto y vuelve a su sitio
       this.stuck += dt;
       if (this.stuck > 1.2) {
-        if (e > 1.2 && this.lastE - e < 0.3 && this.detour.t <= 0) {
+        // ya cerca de su sitio pero sin poder acercarse más (rozando una roca o una cobertura) y el pelotón parado: se queda ahí
+        // (si siguiera empujando contra la roca, además de no servir de nada, el cálculo de choques se dispara)
+        if (this.lastE - e < 0.3 && e <= 2 && !walking && this.detour.t <= 0) { this.stop(); this.mv.x = this.mv.z = 0; this.tries = 0; this.giveUp = slot; return; }
+        if (e > 0.8 && this.lastE - e < 0.3 && this.detour.t <= 0) {
           // tras varios intentos sin poder llegar (su sitio cae encima de una roca), se queda donde está hasta que el pelotón ande
           if (++this.tries >= 3 && !walking) { this.stop(); this.mv.x = this.mv.z = 0; this.tries = 0; this.giveUp = slot; return; }
           this.goAround(x, z, tx, tz, e, ctx);
@@ -444,16 +447,17 @@ export class DroidBrain {
     let best: Obstacle | null = null, bestT = Infinity;
     for (const o of zoneObstacles()) {
       const t = (o.x - x) * ux + (o.z - z) * uz;
-      if (t < -o.radius || t > e + o.radius) continue;
+      const fr = footRadius(o);
+      if (t < -fr || t > e + fr) continue;
       const side = Math.abs(-(o.x - x) * uz + (o.z - z) * ux);
-      if (side < o.radius + 0.7 && t < bestT) { bestT = t; best = o; }
+      if (side < fr + 0.7 && t < bestT) { bestT = t; best = o; }
     }
     let px: number, pz: number;
     if (best) {
       // por el lado del obstáculo en el que ya está el droide, pasando su borde
       const cross = -(best.x - x) * uz + (best.z - z) * ux;
       const sgn = cross > 0 ? -1 : 1;
-      const r = best.radius + 1.3;
+      const r = footRadius(best) + 1.3;
       px = best.x - uz * sgn * r + ux * 0.6;
       pz = best.z + ux * sgn * r + uz * 0.6;
     } else {
