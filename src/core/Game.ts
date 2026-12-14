@@ -35,7 +35,7 @@ import { World } from '../world/World';
 import { SUN_DIR } from '../world/sky';
 import { QUALITY, Settings, type Quality } from './Settings';
 import { Cinematic } from '../cinematic/Cinematic';
-import { loadCommandoModel, loadTrooperModel, setChosenTrooper } from '../player/commandoModel';
+import { chosenTrooper, loadCommandoModel, loadTrooperModel, setChosenTrooper } from '../player/commandoModel';
 import { ANIM_CLIPS, loadClips } from '../anim/mixamo';
 import { HandTuner } from '../ui/HandTuner';
 import { ShipSounds, SHIP_SOUND } from '../audio/ShipSounds';
@@ -110,6 +110,7 @@ export class Game {
     close: () => this.closeHandTuner(),
     freezeGrenade: (on) => { this.viewModel.grenadeFreeze(on); return this.viewModel.grenadeFrozen; },
     previewGrenade: () => this.viewModel.grenadePreview(),
+    setKind: (k) => this.viewModel.setArmsKind(k),
   });
 
   private state: GameState = { players: [], enemies: [], round: 0, kills: 0 };
@@ -1096,6 +1097,7 @@ export class Game {
       if (gustHit > 0) this.audio.windGust(gustHit);
       const plan = this.world.consumeGustPlan(); // la próxima ráfaga: el sonido grabado empieza antes, con su subida
       if (plan) this.audio.windGustPlanned(plan.k, plan.inSec);
+      if (!this.tuner.open) this.viewModel.setArmsKind(chosenTrooper()); // los brazos del personaje elegido (el panel elige los suyos)
       this.viewModel.update(dt, this.blaster.heat, this.adsZoom);
       this.dirty = true;
     }

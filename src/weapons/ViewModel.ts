@@ -3,7 +3,7 @@ import { loadTexture } from '../core/ktx2';
 import { loadGlb } from '../core/gltf';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildArms, type ArmsVariant } from './arms';
-import { commandoModelReady, createFirstPersonArms, FP_GRENADE, FP_STATE, grenadeOffset, type FirstPersonArms, type FreePose, type LeftFree } from '../player/commandoModel';
+import { commandoModelReady, createFirstPersonArms, FP_SETS, FP_STATE, grenadeOffset, trooperModelReady, type FirstPersonArms, type FreePose, type LeftFree, type TrooperModel } from '../player/commandoModel';
 import { EYE_STAND } from '../player/PlayerController';
 
 // El bláster que se ve en pantalla. Va pegado a la cámara. El modelo 3D (public/models/blaster.bin + blaster-color.jpg) es el «E-5 Blaster Rifle»
@@ -20,6 +20,8 @@ const BLASTER_BRIGHT = 2.2 * 0.9; // el negro del arma un 10 % más oscuro
 /** Posición del arma en pantalla (respecto a los ojos, en m: x derecha, y arriba, z hacia atrás), tamaño y cuánto sube al apuntar.
  *  Se puede cambiar en directo con el panel de ajuste del modo de pruebas. */
 export const HIP = { x: 0.26, y: -0.184, z: -0.624, scale: 0.905, adsLift: 0.102 }; // valores de Víctor (panel de ajuste)
+/** Posición del arma con cada personaje: la del comando (fija) y la del clon de fase I (empieza igual; se ajusta con el panel). */
+export const HIP_SETS: Record<TrooperModel, typeof HIP> = { commando: HIP, clone: { ...HIP } };
 
 /**
  * Descarga el modelo del arma del jugador. Primero el DC-17m (public/models/dc17m.glb, «DC-17m» de goreduku, CC-BY 4.0, ver CRÉDITOS.md):
@@ -151,6 +153,12 @@ export class ViewModel {
   private body: THREE.MeshLambertMaterial;
   private arms: THREE.Mesh | null = null;
   private modelArms: FirstPersonArms | null = null;
+  /** Brazos de cada personaje (se hacen la primera vez que hacen falta) y cuál se ve ahora. */
+  private armsByKind: Partial<Record<TrooperModel, FirstPersonArms>> = {};
+  private armsKind: TrooperModel = 'commando';
+  /** Ajustes del personaje que se ve ahora: arma en pantalla y granada. */
+  private get hip() { return HIP_SETS[this.armsKind]; }
+  private get nadeSet() { return FP_SETS[this.armsKind].grenade; }
   /** Capa propia: brazos y arma se dibujan en su propia escena, después del escenario y siempre por encima (no atraviesan paredes ni rocas). */
   readonly scene = new THREE.Scene();
   /** Cámara de esa capa: sigue a la del juego, con el plano cercano muy pegado (los antebrazos van muy cerca de los ojos). */
@@ -209,10 +217,8 @@ export class ViewModel {
     }
     this.group.add(this.muzzle);
     // Brazos: los del modelo del clon comando (si cargó); si no, los de formas sencillas (propuesta A)
-    if (commandoModelReady()) {
-      this.modelArms = createFirstPersonArms(1.85, EYE_STAND);
-      camera.add(this.modelArms.root); // los agarres de cada mano están en FP_HANDS (sistema del arma)
-    } else this.setArms('A');
+    if (commandoModelReady()) this.setArmsKind('commando'); // los agarres de cada mano están en FP_SETS (sistema del arma)
+    else this.setArms('A');
     // Sin destello en la punta al disparar (fiel a Star Wars: el disparo es solo el rayo; pedido por Víctor)
     this.group.position.set(HIP.x, HIP.y, HIP.z);
     this.group.scale.setScalar(HIP.scale);
@@ -299,7 +305,7 @@ export class ViewModel {
     if (n.phase === 'none') { this.rifleDown = 0; return null; }
     n.t += dt;
     const sm = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
-    const hold = FP_GRENADE.mano;
+    const hold = this.nadeSet.mano;
     const belt = offsetPose(hold, NADE_POSES.cinturon);
     let out: LeftFree = { w: 1, pose: hold, open: 1, grip: 1 };
     let ball = true;
@@ -341,6 +347,20 @@ export class ViewModel {
     this.grenade.visible = ball;
     return out;
   }
+
+  /** Qué brazos se ven: los del comando o los del clon de fase I (el personaje elegido, o el que se mira en el panel de ajuste). */
+  setArmsKind(kind: TrooperModel) {
+    if (!commandoModelReady()) return; // sin el comando no hay brazos de modelo (van los de formas sencillas)
+    if (kind !== 'commando' && !trooperModelReady(kind)) kind = 'commando';
+    if (this.modelArms && kind === this.armsKind) return;
+    if (this.modelArms) this.cam.remove(this.modelArms.root);
+    this.modelArms = this.armsByKind[kind] ??= createFirstPersonArms(1.85, EYE_STAND, kind);
+    this.modelArms.root.visible = this.group.visible;
+    this.cam.add(this.modelArms.root);
+    this.armsKind = kind;
+    FP_STATE.version++; // los dedos se vuelven a cerrar sobre el arma (y la granada) con los ajustes de este personaje
+  }
+  get armsShown() { return this.armsKind; }
 
   /** Brazos de armadura clon sujetando el arma (dos propuestas: A y B). */
   setArms(v: ArmsVariant | null) {
@@ -409,11 +429,11 @@ export class ViewModel {
     this.group.visible = this.bRaise > 0.04;
     zoom = zoom * this.bRaise;
     // mientras la mano izquierda está con la granada, el rifle baja un poco, se aparta y se inclina (lo sujeta solo la derecha)
-    const R = FP_GRENADE.rifle, d = this.rifleDown;
-    this.group.position.x = HIP.x * (1 - zoom * 0.9) + R.aparta * d;
-    this.group.position.y = HIP.y + zoom * HIP.adsLift - (1 - this.bRaise) * 0.3 - R.baja * d;
-    this.group.position.z = HIP.z + this.kick * 0.05 * (1 - zoom * 0.5);
-    if (this.group.scale.x !== HIP.scale) this.group.scale.setScalar(HIP.scale);
+    const R = this.nadeSet.rifle, d = this.rifleDown, hip = this.hip;
+    this.group.position.x = hip.x * (1 - zoom * 0.9) + R.aparta * d;
+    this.group.position.y = hip.y + zoom * hip.adsLift - (1 - this.bRaise) * 0.3 - R.baja * d;
+    this.group.position.z = hip.z + this.kick * 0.05 * (1 - zoom * 0.5);
+    if (this.group.scale.x !== hip.scale) this.group.scale.setScalar(hip.scale);
     this.group.rotation.x = this.kick * 0.07;
     this.group.rotation.z = -THREE.MathUtils.degToRad(R.gira) * d;
     if (this.modelArms) {
@@ -423,8 +443,8 @@ export class ViewModel {
       if (left && this.grenade.visible) {
         // la granada, apoyada en la palma de la mano izquierda
         const palm = this.modelArms.leftPalm;
-        this.grenade.position.copy(palm.pos).add(grenadeOffset(FP_GRENADE.granada.pos, palm.q));
-        const r = FP_GRENADE.granada.rot.map((v) => THREE.MathUtils.degToRad(v)) as [number, number, number];
+        this.grenade.position.copy(palm.pos).add(grenadeOffset(this.nadeSet.granada.pos, palm.q));
+        const r = this.nadeSet.granada.rot.map((v) => THREE.MathUtils.degToRad(v)) as [number, number, number];
         this.grenade.quaternion.copy(palm.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...r, 'XYZ')));
       }
     }

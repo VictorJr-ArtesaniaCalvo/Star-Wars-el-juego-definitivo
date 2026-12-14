@@ -44,7 +44,9 @@ export function commandoNames(kind: TrooperModel, bones: Record<string, THREE.Bo
   for (const [m, c, mc, cc] of commandoPairs()) {
     const b = bones[low(m)];
     if (b) out[c] = b;
-    if (mc && cc && bones[low(mc)] && !out[cc]) out[cc] = bones[low(mc)];
+    // la punta en el clon se llama «<hueso>end» (lefthandmiddle3end), no como en Mixamo (LeftHandMiddle4)
+    const child = mc ? (/4$|_End$/.test(mc) ? `${low(m)}end` : low(mc)) : '';
+    if (mc && cc && bones[child] && !out[cc]) out[cc] = bones[child];
   }
   // otra vuelta para los finales (dedos, puntas) que solo salen como «hijo», sin pisar los que ya son de una pareja
   for (const [m, c] of commandoPairs()) if (bones[low(m)]) out[c] = bones[low(m)];

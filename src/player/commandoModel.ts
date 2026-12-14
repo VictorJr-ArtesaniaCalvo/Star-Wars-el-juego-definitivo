@@ -3,6 +3,7 @@ import { loadTexture } from '../core/ktx2';
 import { loadGlb } from '../core/gltf';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { withLightFloor } from '../world/lightFill';
+import { commandoNames } from '../anim/mixamo';
 
 // Modelo del clon comando: «Republic Commando» de Abel (https://sketchfab.com/abel76), licencia CC-BY-NC 4.0 (ver CRÉDITOS.md).
 // public/models/commando.glb se genera con tools/convert-commando.py (solo cambian sus imágenes, a JPG, para que pese menos).
@@ -247,7 +248,7 @@ export const FP_HANDS = {
   izquierda: { pos: [0.002, -0.192, -0.13], rot: [3, 6, 24], dedos: 0.2, pulgar: 0.18, indice: 0.85, lado: -64, abajo: 29 } as HandSetup,
 };
 /** Sube cada vez que cambian los ajustes (los dedos se recalculan). */
-export const FP_STATE = { version: 0, corteVisible: false, debug: [] as string[] };
+export const FP_STATE = { version: 0, corteVisible: false, debug: [] as string[], /** cómo se sacó la palma de cada mano (pruebas) */ info: [] as string[] };
 
 /** Postura de la mano izquierda que no está en el rifle (sujetando la granada, cogiéndola del cinturón, lanzando),
  *  en el sistema de la CÁMARA: `pos` = centro de la palma (m; x derecha, y arriba, z hacia atrás); `rot` = giro extra (grados)
@@ -269,6 +270,14 @@ export const FP_GRENADE = {
 };
 /** Radio de la granada para que los dedos se paren al tocarla (10 cm de diámetro). */
 export const GRENADE_RADIUS = 0.05;
+
+/** Ajustes de los brazos en primera persona de cada personaje. Los del comando son fijos (valores de Víctor; el panel no deja tocarlos);
+ *  los del clon de fase I empiezan como los del comando y se ajustan con el panel (luego se dejan fijos aquí con «Copiar valores»). */
+export interface FpSet { hands: typeof FP_HANDS; grenade: typeof FP_GRENADE }
+export const FP_SETS: Record<TrooperModel, FpSet> = {
+  commando: { hands: FP_HANDS, grenade: FP_GRENADE },
+  clone: { hands: structuredClone(FP_HANDS), grenade: structuredClone(FP_GRENADE) },
+};
 
 /** La mano izquierda fuera del rifle: dónde está (`pose`), cuánto pesa frente al agarre del rifle (`w`: 0 = en el rifle, 1 = en `pose`)
  *  y cómo están los dedos (`open`: 0 = cerrados en el rifle, 1 = abiertos; `grip`: 0..1 = cerrados en la granada). */
@@ -299,20 +308,37 @@ const BASE = {
   l: { f: new THREE.Vector3(1, 0, -0.3).normalize(), n: new THREE.Vector3(0, 1, 0) }, // mano izquierda: palma arriba bajo el cañón, dedos hacia la derecha
 };
 
-export function createFirstPersonArms(height: number, eye: number): FirstPersonArms {
-  const rig = createCommandoRig(height);
+/** Brazos en primera persona de un personaje (`kind`: el comando o el clon de fase I; cada uno con sus ajustes en `FP_SETS`). */
+export function createFirstPersonArms(height: number, eye: number, kind: TrooperModel = 'commando'): FirstPersonArms {
+  // el clon, en la postura con la que se pegó su piel (como en las cinemáticas); sus huesos, con los nombres del comando
+  const rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height, 1, true);
+  const b = commandoNames(kind, rig.bones);
+  const set = FP_SETS[kind];
+  // huesos que se quedan (antebrazos, manos y dedos). En el clon cada malla trae su propia copia de los huesos: se buscan por nombre.
+  const armKeys = new Set<string>();
+  for (const s of ['l', 'r'] as const) {
+    const side = s === 'r' ? 'right' : 'left';
+    for (const nm of [`${side}elbow`, `${side}wrist`]) if (b[nm]) armKeys.add(key(b[nm].name));
+    for (const f of ['thumb', 'indexfinger', 'middlefinger', 'ringfinger', 'littlefinger']) {
+      for (const nm of [`${f}1${s}`, `${f}2${s}`, `${f}3${s}`, `${f}3${s}end`]) if (b[nm]) armKeys.add(key(b[nm].name));
+    }
+  }
+  const isArm = (name: string) => (kind === 'commando' ? ARM_BONE.test(key(name)) : armKeys.has(key(name)));
   for (const m of rig.meshes) {
+    // (el clon lleva su propio material: si no, la niebla se quitaría también a los clones de las cinemáticas)
+    if (kind !== 'commando') m.material = withLightFloor((m.material as THREE.MeshLambertMaterial).clone());
     const mat = m.material as THREE.MeshLambertMaterial;
     mat.fog = false;
     const bones = m.skeleton.bones;
-    const keepBone = bones.map((bn) => ARM_BONE.test(key(bn.name)));
+    const keepBone = bones.map((bn) => isArm(bn.name));
     const si = m.geometry.attributes.skinIndex as THREE.BufferAttribute, sw = m.geometry.attributes.skinWeight as THREE.BufferAttribute;
     const main = (v: number) => {
       let best = 0, w = -1;
       for (let k = 0; k < 4; k++) { const wk = sw.getComponent(v, k); if (wk > w) { w = wk; best = si.getComponent(v, k); } }
       return best;
     };
-    const idx = m.geometry.index!;
+    // (las mallas del clon, de un .fbx, no traen lista de triángulos: cada tres vértices seguidos son uno)
+    const idx = m.geometry.index ?? new THREE.BufferAttribute(new Uint32Array(m.geometry.attributes.position.count).map((_, i) => i), 1);
     const keep: number[] = [];
     for (let t = 0; t < idx.count; t += 3) {
       const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
@@ -325,7 +351,6 @@ export function createFirstPersonArms(height: number, eye: number): FirstPersonA
     m.castShadow = false;
   }
   rig.root.position.set(0, -eye, 0);
-  const b = rig.bones;
 
   // --- Sistema propio de cada mano (en el sistema de su hueso de muñeca, en la postura de origen): dedos (f), pulgar (t) y palma (n) ---
   rig.reset();
@@ -352,9 +377,10 @@ export function createFirstPersonArms(height: number, eye: number): FirstPersonA
     const plate = new THREE.Vector3(), pv = new THREE.Vector3();
     let count = 0;
     for (const m of rig.meshes) {
-      if (!(m.material as THREE.MeshLambertMaterial).map || !m.geometry.index) continue;
+      // (solo el comando: el clon lleva guantes lisos, sin placa)
+      if (kind !== 'commando' || !(m.material as THREE.MeshLambertMaterial).map || !m.geometry.index) continue;
       const si = m.geometry.attributes.skinIndex as THREE.BufferAttribute, sw = m.geometry.attributes.skinWeight as THREE.BufferAttribute;
-      const wi = m.skeleton.bones.indexOf(wrist);
+      const wi = m.skeleton.bones.findIndex((bn) => bn === wrist || key(bn.name) === key(wrist.name));
       if (wi < 0) continue;
       for (const i of new Set(m.geometry.index.array as ArrayLike<number> as number[])) {
         let best = 0, bw = -1;
@@ -365,10 +391,15 @@ export function createFirstPersonArms(height: number, eye: number): FirstPersonA
         count++;
       }
     }
+    // Sin placa (el clon lleva guantes lisos): la palma sale de hacia dónde quedan el índice y el meñique (mano derecha o izquierda).
+    const across = loc(b[`indexfinger1${s}`]).sub(loc(b[`littlefinger1${s}`])); // del meñique al índice
+    const byHand = (s === 'r' ? new THREE.Vector3().crossVectors(across, f) : new THREE.Vector3().crossVectors(f, across)).normalize();
     const n = new THREE.Vector3();
     if (count > 10) n.copy(plate.divideScalar(count)).negate();
+    else if (across.lengthSq() > 1e-8) n.copy(byHand);
     else n.copy(tip).sub(mid);
     n.addScaledVector(f, -n.dot(f)).normalize();
+    FP_STATE.info.push(`${kind} ${s}: palma ${count > 10 ? 'placa' : 'mano'}, ángulo con el otro método ${THREE.MathUtils.radToDeg(n.angleTo(byHand)).toFixed(1)}°`);
     const t = new THREE.Vector3().crossVectors(n, f); // tercer eje (sistema de ejes bien orientado; el pulgar cae donde le toca)
     const basis = new THREE.Matrix4().makeBasis(t, n, f);
     const basisInv = new THREE.Quaternion().setFromRotationMatrix(basis).invert();
@@ -442,7 +473,7 @@ export function createFirstPersonArms(height: number, eye: number): FirstPersonA
     leftPalm,
     solve(gun, camera, hits, left) {
       rig.reset();
-      rig.root.scale.setScalar(FP_HANDS.tamano);
+      rig.root.scale.setScalar(set.hands.tamano);
       rig.root.updateMatrixWorld(true);
       gun.updateMatrixWorld(true);
       camera.updateMatrixWorld();
@@ -462,10 +493,10 @@ export function createFirstPersonArms(height: number, eye: number): FirstPersonA
       };
       FP_STATE.corteVisible = false;
       for (const h of hands) {
-        const setup = h.side === 'r' ? FP_HANDS.derecha : FP_HANDS.izquierda;
+        const setup = h.side === 'r' ? set.hands.derecha : set.hands.izquierda;
         const free = h.side === 'l' && left && left.w > 0 ? left : null;
         // antebrazo alargado (a lo largo de su hueso); la muñeca vuelve a su sitio de origen dentro del antebrazo
-        h.elbow.scale.set(1, FP_HANDS.largo, 1);
+        h.elbow.scale.set(1, set.hands.largo, 1);
         h.wrist.matrixAutoUpdate = false;
         h.wrist.matrix.compose(h.wrist.position, h.wrist.quaternion, h.wrist.scale);
         h.arm.updateMatrixWorld(true);
@@ -511,8 +542,8 @@ export function createFirstPersonArms(height: number, eye: number): FirstPersonA
         if (!h.cache || (h.version !== FP_STATE.version && !free)) { h.cache = curl(h, setup, hits); h.version = FP_STATE.version; }
         if (h.side === 'l' && left && (left.grip > 0 || left.open > 0)) {
           if (!h.nade || h.nadeVersion !== FP_STATE.version) {
-            ball.copy(grenadeOffset(FP_GRENADE.granada.pos, leftPalm.q)).add(leftPalm.pos);
-            h.nade = curl(h, { dedos: FP_GRENADE.dedos, pulgar: FP_GRENADE.pulgar, indice: 0 }, hitsBall);
+            ball.copy(grenadeOffset(set.grenade.granada.pos, leftPalm.q)).add(leftPalm.pos);
+            h.nade = curl(h, { dedos: set.grenade.dedos, pulgar: set.grenade.pulgar, indice: 0 }, hitsBall);
             h.nadeVersion = FP_STATE.version;
           }
           // rifle → abiertos (open) → alrededor de la granada (grip)
@@ -528,5 +559,5 @@ export function createFirstPersonArms(height: number, eye: number): FirstPersonA
 }
 
 // Para pruebas: ajustes y estado de los brazos accesibles desde la consola del navegador
-(globalThis as unknown as { __fp: unknown; __fpg: unknown }).__fp = { FP_HANDS, FP_STATE, FP_GRENADE };
+(globalThis as unknown as { __fp: unknown; __fpg: unknown }).__fp = { FP_HANDS, FP_STATE, FP_GRENADE, FP_SETS };
 (globalThis as unknown as { __fpg: unknown }).__fpg = FP_GRENADE;
