@@ -1,15 +1,17 @@
 // Traduce las animaciones de Mixamo (assets/animaciones/mixamo/*.fbx) al clon comando y las guarda en public/animations/<nombre>.json.
-// Uso: con `npm run dev` en marcha (puerto 5173), `node tools/bake-animations.cjs`. La lista está en tools/anim-preview/preview.ts (CLIPS).
+// Uso: con `npm run dev` en marcha (puerto 5173), `node tools/bake-animations.cjs` (comando) o `node tools/bake-animations.cjs clone`
+// (clon normal de fase I → public/animations/clone/). La lista está en tools/anim-preview/preview.ts (CLIPS).
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 (async () => {
-  const out = path.join(__dirname, '..', 'public', 'animations');
+  const clone = process.argv[2] === 'clone';
+  const out = path.join(__dirname, '..', 'public', 'animations', ...(clone ? ['clone'] : []));
   fs.mkdirSync(out, { recursive: true });
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const p = await b.newPage();
   p.on('pageerror', (e) => console.log('Error:', e.message));
-  await p.goto(`http://localhost:${process.env.PORT || 5173}/tools/anim-preview/index.html`);
+  await p.goto(`http://localhost:${process.env.PORT || 5173}/tools/anim-preview/index.html${clone ? '?modelo=clone' : ''}`);
   await p.waitForFunction(() => window.api, null, { timeout: 120000 });
   const clips = await p.evaluate(() => window.api.bake());
   for (const [n, json] of Object.entries(clips)) {

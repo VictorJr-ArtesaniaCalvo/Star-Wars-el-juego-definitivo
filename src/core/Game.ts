@@ -21,6 +21,7 @@ import { TICK, type GameState, type InputCommand } from '../sim/types';
 import { GameOver } from '../ui/GameOver';
 import { Hud } from '../ui/Hud';
 import { Menu } from '../ui/Menu';
+import { EquipMenu } from '../ui/EquipMenu';
 import { Wipe, WIPE_TIME } from '../ui/Wipe';
 import { b1Params, b2Params, droidekaParams, WaveManager } from '../waves/WaveManager';
 import { SPAWN } from '../world/defenseZone';
@@ -34,7 +35,7 @@ import { World } from '../world/World';
 import { SUN_DIR } from '../world/sky';
 import { QUALITY, Settings, type Quality } from './Settings';
 import { Cinematic } from '../cinematic/Cinematic';
-import { loadCommandoModel, loadTrooperModel } from '../player/commandoModel';
+import { loadCommandoModel, loadTrooperModel, setChosenTrooper } from '../player/commandoModel';
 import { ANIM_CLIPS, loadClips } from '../anim/mixamo';
 import { HandTuner } from '../ui/HandTuner';
 import { ShipSounds, SHIP_SOUND } from '../audio/ShipSounds';
@@ -81,6 +82,7 @@ export class Game {
   private world!: World;
   private input: InputManager;
   private menu: Menu;
+  private equip!: EquipMenu;
   private wipe = new Wipe();
   private hud: Hud;
   private gameOver: GameOver;
@@ -197,6 +199,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // bordes suaves en las sombras (Alta y Ultra)
     initKtx2(this.renderer, import.meta.env.BASE_URL); // texturas comprimidas (antes de cargar nada)
+    setChosenTrooper(this.settings.data.character === 'clone' ? 'clone' : 'commando'); // mi personaje (EQUIPO › PERSONAJE)
     // En el iPhone, si falta memoria gráfica, Safari puede vaciar la memoria del dibujo («contexto perdido»). Mientras tanto la
     // imagen se queda quieta: el juego se para sin menú (nadie se mueve ni te dispara; la cinemática espera) y, cuando Safari la
     // devuelve, se vuelven a subir todas las texturas y materiales (para que nada se quede negro) y todo sigue solo.
@@ -211,6 +214,7 @@ export class Game {
     this.input = new InputManager(canvas, document.getElementById('touch')!);
     this.menu = new Menu(this.settings, {
       onPlay: () => (this.mode === 'paused' ? this.resume() : this.playFromMenu()),
+      onEquip: () => { if (this.mode !== 'menu' && this.mode !== 'gameover') return; this.menu.hide(); this.equip.open(); },
       onTuneHands: () => this.openHandTuner(),
       onTuneVoice: () => { this.audio.resume(); this.voiceTuner.show(); },
       onTuneDroidVoice: () => { this.audio.resume(); this.droidVoiceTuner.show(); },
@@ -224,6 +228,7 @@ export class Game {
       onMusicTouch: () => (this.mode === 'menu' ? this.audio.startMenuMusic() : this.audio.startMusic()), // un toque del jugador: ya puede sonar (iOS)
       onSfxPreview: () => this.audio.previewSfx(),
     });
+    this.equip = new EquipMenu(this.settings, () => { this.menu.show(false); this.dirty = true; });
     this.hud = new Hud(() => this.pause());
     this.gameOver = new GameOver(() => this.startRun(), () => this.quitToMenu());
 
@@ -253,7 +258,7 @@ export class Game {
 
   async init() {
     await RAPIER.init();
-    await Promise.all([loadB1Model(`${import.meta.env.BASE_URL}models/b1.bin`), loadB2Model(`${import.meta.env.BASE_URL}models/b2.bin`), loadLaat(`${import.meta.env.BASE_URL}models/laat.bin`), loadBlasterModel(`${import.meta.env.BASE_URL}models/blaster.bin`), loadDekaModel(`${import.meta.env.BASE_URL}models/droideka.bin`), loadWorldTextures(import.meta.env.BASE_URL), loadParticleAtlas(import.meta.env.BASE_URL), loadCommandoModel(`${import.meta.env.BASE_URL}models/commando.glb`), loadTrooperModel('clone', `${import.meta.env.BASE_URL}models/clone/clone.fbx`), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS), loadCapitalShips(import.meta.env.BASE_URL), loadDetonatorModel(`${import.meta.env.BASE_URL}models/detonator.glb`), loadConsular(import.meta.env.BASE_URL)]);
+    await Promise.all([loadB1Model(`${import.meta.env.BASE_URL}models/b1.bin`), loadB2Model(`${import.meta.env.BASE_URL}models/b2.bin`), loadLaat(`${import.meta.env.BASE_URL}models/laat.bin`), loadBlasterModel(`${import.meta.env.BASE_URL}models/blaster.bin`), loadDekaModel(`${import.meta.env.BASE_URL}models/droideka.bin`), loadWorldTextures(import.meta.env.BASE_URL), loadParticleAtlas(import.meta.env.BASE_URL), loadCommandoModel(`${import.meta.env.BASE_URL}models/commando.glb`), loadTrooperModel('clone', `${import.meta.env.BASE_URL}models/clone/clone.fbx`), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS, 'clone'), loadCapitalShips(import.meta.env.BASE_URL), loadDetonatorModel(`${import.meta.env.BASE_URL}models/detonator.glb`), loadConsular(import.meta.env.BASE_URL)]);
     uploadCompressedTextures(this.renderer); // texturas comprimidas: a la tarjeta gráfica ya, y se sueltan sus copias
     this.physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.physics.timestep = TICK;
@@ -1096,7 +1101,10 @@ export class Game {
       this.dirty = true;
     }
 
-    if (this.dirty) {
+    if (this.equip.rendering) {
+      this.equip.render(this.renderer, dt); // pantalla EQUIPO: su propia escena (el modelo elegido girando)
+      this.dirty = true; // al volver, se redibuja la partida
+    } else if (this.dirty) {
       this.renderFrame();
       this.dirty = false;
     }
@@ -1160,7 +1168,6 @@ export class Game {
     }
     this.camera.updateMatrixWorld();
     const muzzlePos = this.viewModel.muzzle.getWorldPosition(this.v1);
-    this.effects.muzzle(muzzlePos, 'player');
     this.effects.bolt(muzzlePos, end);
     this.viewModel.shot();
     this.audio.playerShot();

@@ -1,0 +1,356 @@
+import * as THREE from 'three';
+import type { Settings } from '../core/Settings';
+import { CommandoModel, trooperReady } from '../cinematic/actors';
+import { getClip } from '../anim/mixamo';
+import { blasterModelData, detonatorModelData } from '../weapons/ViewModel';
+import { BLASTER } from '../weapons/Blaster';
+import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
+
+// ============================================================================
+//  MENÚ «EQUIPO» (desde la pantalla principal; nunca en la pausa)
+// ============================================================================
+// Cuatro apartados: ARMAS, ARROJADIZOS, PERSONAJE y COMPAÑEROS. En cada uno se ve el modelo 3D de cada opción girando despacio sobre un
+// fondo negro con un círculo de luz en el suelo; se pasa de una a otra con las flechas ‹ › o deslizando el dedo deprisa, y se gira el
+// modelo arrastrando despacio. Las que aún no existen salen como silueta negra con un candado y «PRÓXIMAMENTE».
+// De momento solo cambia algo de verdad el PERSONAJE (mi clon en las cinemáticas; en primera persona, en la fase 2). La elección se
+// guarda en los ajustes. Todo se dibuja con el mismo dibujador del juego (no se crea otro: ahorra memoria).
+// ============================================================================
+
+export type EquipCat = 'armas' | 'arrojadizos' | 'personaje' | 'companeros';
+
+const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJADIZOS', personaje: 'PERSONAJE', companeros: 'COMPAÑEROS' };
+
+/** Barras del arma (0..1). De momento, solo para ver: se ajustarán con el sistema de mejoras. */
+export const WEAPON_STATS = {
+  dano: BLASTER.damage / 50,
+  cadencia: BLASTER.fireRate / 10,
+  calor: Math.min(1, (BLASTER.heatPerShot * BLASTER.fireRate) / 0.6), // lo deprisa que se calienta disparando sin parar
+};
+
+interface Item {
+  name: string;
+  locked: boolean;
+  obj: THREE.Object3D;
+  /** Valor que se guarda al equiparlo (solo el personaje, de momento). */
+  id?: TrooperModel;
+  stats?: typeof WEAPON_STATS;
+  /** Clones animados (reposo de Mixamo), con un desfase para que no se muevan igual. */
+  rigs?: Array<{ m: CommandoModel; phase: number }>;
+}
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const SIL = new THREE.MeshBasicMaterial({ color: 0x000000 });
+
+/** Pone en negro todo un modelo (opciones bloqueadas). */
+function silhouette(o: THREE.Object3D) {
+  o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) { m.material = SIL; m.castShadow = false; } });
+}
+
+/** Textura de un degradado redondo (círculo de luz del suelo y resplandor del fondo). */
+function radial(stops: Array<[number, string]>) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [k, col] of stops) gr.addColorStop(k, col);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export class EquipMenu {
+  /** ¿Se está viendo un apartado (con modelos 3D)? Entonces el juego dibuja esta escena en vez de la partida. */
+  get rendering() { return !this.view.hidden && !this.screen.hidden; }
+
+  private screen = $('equipScreen');
+  private home = $('equipHome');
+  private view = $('equipView');
+  private stage = $('equipStage');
+  private lock = $('equipLock');
+  private nameEl = $('equipName');
+  private statsEl = $('equipStats');
+  private btn = $<HTMLButtonElement>('equipBtn');
+  private dots = $('equipDots');
+
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
+  private turn = new THREE.Group(); // gira (sola, o con el dedo)
+  private floor: THREE.Mesh;
+  private glow: THREE.Sprite;
+  private cat: EquipCat = 'armas';
+  private items: Item[] = [];
+  private index = 0;
+  private yaw = 0.5;
+  private spinPause = 0; // tras girarlo con el dedo, espera un poco antes de volver a girar solo
+  private t = 0;
+  private slide = 0; // entrada de la opción nueva (de −1/1 a 0)
+  private frame = { dist: 4, y: 1, lift: 0 };
+
+  constructor(private settings: Settings, private onClose: () => void) {
+    // luz: ambiente suave, una principal desde delante y arriba y otra por detrás (perfila las formas)
+    this.scene.background = new THREE.Color(0x000000);
+    this.scene.add(new THREE.HemisphereLight(0xfff1e0, 0x1a120c, 1.1));
+    const key = new THREE.DirectionalLight(0xfff4e6, 2.3);
+    key.position.set(1.5, 3, 3);
+    const rim = new THREE.DirectionalLight(0xffc890, 1.8);
+    rim.position.set(-2, 2.5, -3);
+    this.scene.add(key, rim);
+    this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({
+      map: radial([[0, 'rgba(255,214,170,0.55)'], [0.45, 'rgba(255,170,110,0.22)'], [1, 'rgba(255,150,90,0)']]), transparent: true, depthWrite: false,
+    }));
+    this.floor.rotation.x = -Math.PI / 2;
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: radial([[0, 'rgba(255,190,130,0.30)'], [0.5, 'rgba(200,110,60,0.10)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false,
+    }));
+    this.scene.add(this.floor, this.glow, this.turn);
+
+    $('btnEquipBack').addEventListener('click', () => this.close());
+    $('btnEquipViewBack').addEventListener('click', () => this.showHome());
+    document.querySelectorAll<HTMLButtonElement>('#equipHome [data-cat]').forEach((b) => b.addEventListener('click', () => this.openCat(b.dataset.cat as EquipCat)));
+    $('equipPrev').addEventListener('click', () => this.go(-1));
+    $('equipNext').addEventListener('click', () => this.go(1));
+    this.btn.addEventListener('click', () => this.equip());
+    window.addEventListener('keydown', (e) => {
+      if (!this.rendering) return;
+      if (e.key === 'ArrowLeft') this.go(-1);
+      else if (e.key === 'ArrowRight') this.go(1);
+      else if (e.key === 'Escape') this.showHome();
+    });
+    // arrastrar despacio = girar el modelo; deslizar deprisa = pasar a la siguiente
+    let down: { x: number; t: number; yaw: number } | null = null;
+    this.stage.addEventListener('pointerdown', (e) => { if ((e.target as HTMLElement).closest('button')) return; down = { x: e.clientX, t: performance.now(), yaw: this.yaw }; this.stage.setPointerCapture(e.pointerId); });
+    this.stage.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      this.yaw = down.yaw + (e.clientX - down.x) * 0.012;
+      this.spinPause = 2.5;
+    });
+    const up = (e: PointerEvent) => {
+      if (!down) return;
+      const dx = e.clientX - down.x, dt = performance.now() - down.t;
+      if (dt < 300 && Math.abs(dx) > 50) { this.yaw = down.yaw; this.go(dx < 0 ? 1 : -1); }
+      down = null;
+    };
+    this.stage.addEventListener('pointerup', up);
+    this.stage.addEventListener('pointercancel', up);
+  }
+
+  /** Abre el menú EQUIPO (las cuatro opciones). */
+  open() {
+    this.screen.hidden = false;
+    this.showHome();
+  }
+
+  close() {
+    this.clearItems();
+    this.screen.hidden = true;
+    this.onClose();
+  }
+
+  private showHome() {
+    this.clearItems();
+    this.view.hidden = true;
+    this.home.hidden = false;
+  }
+
+  private openCat(cat: EquipCat) {
+    this.cat = cat;
+    this.clearItems();
+    this.items = this.build(cat);
+    this.index = cat === 'personaje' ? Math.max(0, this.items.findIndex((i) => i.id === this.equippedCharacter())) : 0;
+    this.measure();
+    $('equipTitle').textContent = TITLES[cat];
+    this.home.hidden = true;
+    this.view.hidden = false;
+    this.show(0);
+  }
+
+  private equippedCharacter(): TrooperModel { return this.settings.data.character === 'clone' ? 'clone' : 'commando'; }
+
+  /** Las opciones de cada apartado (la primera o las primeras disponibles; el resto, siluetas bloqueadas). */
+  private build(cat: EquipCat): Item[] {
+    const out: Item[] = [];
+    if (cat === 'armas') {
+      const make = (locked: boolean): THREE.Object3D => {
+        const bm = blasterModelData();
+        const g = new THREE.Group();
+        if (bm) {
+          const mat = new THREE.MeshLambertMaterial({ map: bm.map, color: 0xffffff });
+          if (bm.map) mat.color.setScalar(bm.bright * 0.8);
+          const mesh = new THREE.Mesh(bm.geo, mat);
+          mesh.rotation.y = Math.PI / 2; // de lado, el cañón a la derecha
+          g.add(mesh);
+        } else g.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.15, 0.8), new THREE.MeshLambertMaterial({ color: 0x3b3f45 })));
+        if (locked) silhouette(g);
+        return g;
+      };
+      out.push({ name: 'DC-17m', locked: false, obj: make(false), stats: WEAPON_STATS });
+      out.push({ name: '???', locked: true, obj: make(true) }, { name: '???', locked: true, obj: make(true) });
+    } else if (cat === 'arrojadizos') {
+      const make = (locked: boolean): THREE.Object3D => {
+        const src = detonatorModelData();
+        const g = new THREE.Group();
+        if (src) { const d = src.clone(); d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); d.scale.setScalar(1); g.add(d); }
+        else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 12), new THREE.MeshLambertMaterial({ color: 0x8a8a86 })));
+        if (locked) silhouette(g);
+        return g;
+      };
+      out.push({ name: 'Detonador térmico', locked: false, obj: make(false) });
+      out.push({ name: '???', locked: true, obj: make(true) }, { name: '???', locked: true, obj: make(true) });
+    } else if (cat === 'personaje') {
+      const one = (kind: TrooperModel, locked: boolean, phase: number): Item['rigs'] => {
+        if (!trooperReady(kind)) return [];
+        const m = new CommandoModel(1.85, kind, 'dc17m');
+        const ref = getClip('Crouch_Rapid_Fire', kind);
+        if (ref) m.calibrateGrip(ref, 0);
+        if (locked) silhouette(m.group);
+        return [{ m, phase }];
+      };
+      const item = (name: string, kind: TrooperModel, locked: boolean, phase: number, id?: TrooperModel): Item => {
+        const rigs = one(kind, locked, phase)!;
+        const g = new THREE.Group();
+        for (const r of rigs) g.add(r.m.group);
+        return { name, locked, obj: g, rigs, id };
+      };
+      out.push(item('Clon comando', 'commando', false, 0, 'commando'));
+      if (trooperReady('clone')) out.push(item('Clon de fase I', 'clone', false, 1.3, 'clone'));
+      out.push(item('???', 'commando', true, 2.1), item('???', 'clone', true, 3.4));
+    } else {
+      // escuadra de tres clones normales con el E-5 de antes, en cuña
+      const squad = (locked: boolean, seed: number): Item => {
+        const g = new THREE.Group();
+        const rigs: NonNullable<Item['rigs']> = [];
+        if (trooperReady('clone')) {
+          const ref = getClip('Crouch_Rapid_Fire', 'clone');
+          const spots: Array<[number, number, number]> = [[0, 0, 0], [-0.95, -0.55, 0.25], [0.95, -0.55, -0.2]];
+          spots.forEach(([x, z, ry], i) => {
+            const m = new CommandoModel(1.85, 'clone', 'e5');
+            if (ref) m.calibrateGrip(ref, 0);
+            m.group.position.set(x, 0, z);
+            m.group.rotation.y = ry;
+            if (locked) silhouette(m.group);
+            g.add(m.group);
+            rigs.push({ m, phase: seed + i * 1.7 });
+          });
+        }
+        return { name: locked ? '???' : 'Escuadra de clones', locked, obj: g, rigs };
+      };
+      out.push(squad(false, 0), squad(true, 5), squad(true, 9));
+    }
+    return out;
+  }
+
+  /** Encuadre del apartado: el mismo para todas sus opciones (así no «salta» al pasar de una a otra). */
+  private measure() {
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    let h = 0, w = 0;
+    for (const it of this.items) {
+      this.pose(it, 0);
+      it.obj.updateMatrixWorld(true);
+      box.setFromObject(it.obj, true).getSize(size);
+      h = Math.max(h, size.y);
+      w = Math.max(w, size.x, size.z);
+    }
+    const small = this.cat === 'armas' || this.cat === 'arrojadizos';
+    // armas y granadas flotan sobre el círculo de luz; los clones están de pie en él
+    for (const it of this.items) {
+      box.setFromObject(it.obj, true);
+      const c = box.getCenter(new THREE.Vector3());
+      it.obj.position.x -= c.x;
+      it.obj.position.z -= c.z;
+      if (small) it.obj.position.y -= c.y;
+    }
+    const lift = small ? Math.max(h, w) * 0.42 : 0;
+    const tall = small ? Math.max(h, w * 0.55) : h;
+    const fov = THREE.MathUtils.degToRad(this.camera.fov);
+    // un poco de aire por arriba para el candado y «PRÓXIMAMENTE»
+    this.frame = { dist: (tall * 2.05) / (2 * Math.tan(fov / 2)) + w * 0.35, y: small ? lift * 1.15 : h * 0.6, lift };
+    const big = Math.max(h, w);
+    this.floor.scale.setScalar(Math.max(w, small ? big : 1) * (small ? 0.75 : 0.85));
+    this.glow.scale.setScalar(big * 3.2);
+    this.glow.position.set(0, small ? lift : h * 0.52, -big * 0.9); // resplandor detrás: así se ven también las siluetas negras
+  }
+
+  /** Postura de reposo animada de los clones. */
+  private pose(it: Item, t: number) {
+    if (!it.rigs) return;
+    for (const r of it.rigs) {
+      const clip = getClip('Rifle_Idle', r.m.kind);
+      if (clip) r.m.animate(clip, t + r.phase, true);
+    }
+  }
+
+  private go(d: number) {
+    if (this.items.length < 2) return;
+    this.index = (this.index + d + this.items.length) % this.items.length;
+    this.show(d);
+  }
+
+  /** Enseña la opción actual (entra desde el lado `from`). */
+  private show(from: number) {
+    this.turn.clear();
+    const it = this.items[this.index];
+    this.turn.add(it.obj);
+    this.slide = from;
+    this.nameEl.textContent = it.locked ? '???' : it.name;
+    this.lock.hidden = !it.locked;
+    // barras del arma
+    this.statsEl.hidden = !it.stats;
+    if (it.stats) {
+      const set = (id: string, v: number) => (($(id).firstElementChild as HTMLElement).style.width = `${Math.round(v * 100)}%`);
+      set('statDano', it.stats.dano); set('statCadencia', it.stats.cadencia); set('statCalor', it.stats.calor);
+    }
+    // botón: EQUIPAR / EQUIPADO (las bloqueadas no tienen)
+    const equipped = it.id ? it.id === this.equippedCharacter() : this.index === 0;
+    this.btn.hidden = it.locked;
+    this.btn.textContent = equipped ? 'EQUIPADO' : 'EQUIPAR';
+    this.btn.classList.toggle('done', equipped);
+    this.btn.disabled = equipped;
+    this.dots.innerHTML = this.items.map((x, i) => `<i class="${i === this.index ? 'on' : ''}${x.locked ? ' lk' : ''}"></i>`).join('');
+  }
+
+  private equip() {
+    const it = this.items[this.index];
+    if (it.locked || !it.id) return;
+    this.settings.set({ character: it.id });
+    setChosenTrooper(it.id);
+    this.show(0);
+  }
+
+  private clearItems() {
+    this.turn.clear();
+    this.items = []; // las formas y texturas son las del juego (compartidas): no se borran
+  }
+
+  /** Cada imagen, mientras se ve un apartado: gira el modelo, anima los clones y lo dibuja. */
+  render(renderer: THREE.WebGLRenderer, dt: number) {
+    this.t += dt;
+    if (this.spinPause > 0) this.spinPause -= dt; else this.yaw += dt * 0.35;
+    this.slide *= Math.max(0, 1 - dt * 9);
+    if (Math.abs(this.slide) < 0.002) this.slide = 0;
+    const it = this.items[this.index];
+    if (it) this.pose(it, this.t);
+    const small = this.cat === 'armas' || this.cat === 'arrojadizos';
+    this.turn.rotation.y = this.yaw;
+    this.turn.position.set(this.slide * this.frame.dist * 0.6, small ? this.frame.lift + Math.sin(this.t * 1.4) * this.frame.lift * 0.04 : 0, 0);
+    // cámara: un poco por encima, mirando al modelo; la imagen se corre a la izquierda (a la derecha va la columna con el nombre)
+    const canvas = renderer.domElement;
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    this.camera.aspect = w / h;
+    this.camera.position.set(0, this.frame.y + this.frame.dist * 0.16, this.frame.dist);
+    this.camera.lookAt(0, this.frame.y, 0);
+    this.camera.setViewOffset(w, h, w * 0.13, 0, w, h);
+    this.camera.updateProjectionMatrix();
+    renderer.setRenderTarget(null);
+    renderer.render(this.scene, this.camera);
+    // «PRÓXIMAMENTE» con el candado, flotando encima del modelo
+    if (it?.locked) {
+      const top = new THREE.Box3().setFromObject(this.turn, true);
+      const p = new THREE.Vector3(0, top.max.y, 0).project(this.camera);
+      this.lock.style.left = `${((p.x + 1) / 2) * w}px`;
+      this.lock.style.top = `${Math.max(96, ((1 - p.y) / 2) * h)}px`; // nunca encima del título
+    }
+  }
+}

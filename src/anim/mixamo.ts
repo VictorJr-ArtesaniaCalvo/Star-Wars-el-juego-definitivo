@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CommandoRig } from '../player/commandoModel';
+import type { CommandoRig, TrooperModel } from '../player/commandoModel';
 
 // ============================================================================
 //  ANIMACIONES DE MIXAMO EN EL CLON COMANDO
@@ -13,6 +13,9 @@ import type { CommandoRig } from '../player/commandoModel';
 // Cómo se traduce: Mixamo está en postura en T y el comando en su postura de origen (brazos algo bajados). Primero se coloca cada hueso
 // del comando apuntando como el de Mixamo en reposo; luego se le aplica el mismo giro que hace el de Mixamo en cada imagen
 // (giros «en el mundo», así no importa que los ejes de los huesos de los dos esqueletos sean distintos).
+//
+// El clon normal de fase I (personaje elegible en EQUIPO › PERSONAJE) tiene un esqueleto con los nombres de Mixamo: sus animaciones se
+// traducen igual y se guardan aparte, en public/animations/clone/<nombre>.json (`node tools/bake-animations.cjs clone`).
 // ============================================================================
 
 /** Hueso de Mixamo → hueso del comando (nombre «limpio», ver `key` en commandoModel.ts) y el hijo que marca hacia dónde apunta. */
@@ -20,7 +23,35 @@ type Pair = [mixamo: string, rig: string, mixamoChild: string | null, rigChild: 
 
 const FINGERS: Array<[string, string]> = [['Thumb', 'thumb'], ['Index', 'indexfinger'], ['Middle', 'middlefinger'], ['Ring', 'ringfinger'], ['Pinky', 'littlefinger']];
 
-function pairs(): Pair[] {
+/** Nombre «limpio» de un hueso de Mixamo, como lo guarda el clon normal: «LeftForeArm» → «leftforearm». */
+const low = (n: string) => n.replace(/[\s_.]/g, '').toLowerCase();
+
+/** Parejas de huesos para cada modelo: el comando con sus nombres; el clon normal, con los mismos que Mixamo. */
+function pairs(kind: TrooperModel = 'commando'): Pair[] {
+  const p = commandoPairs();
+  // en el clon, las puntas se llaman «<hueso>end» (lefthandindex3end, lefttoebaseend) en vez de como en Mixamo (LeftHandIndex4, LeftToe_End)
+  const child = (m: string, mc: string) => (/4$|_End$/.test(mc) ? `${low(m)}end` : low(mc));
+  return kind === 'commando' ? p : p.map(([m, , mc]) => [m, low(m), mc, mc ? child(m, mc) : null]);
+}
+
+/**
+ * Los huesos de un modelo con los nombres del comando («leftwrist», «chest», «leftleg» = muslo…), para que el código que posa al comando
+ * (agarre del arma, mano al casco, posturas de la cinemática) valga también para el clon normal.
+ */
+export function commandoNames(kind: TrooperModel, bones: Record<string, THREE.Bone>): Record<string, THREE.Bone> {
+  if (kind === 'commando') return bones;
+  const out: Record<string, THREE.Bone> = { ...bones };
+  for (const [m, c, mc, cc] of commandoPairs()) {
+    const b = bones[low(m)];
+    if (b) out[c] = b;
+    if (mc && cc && bones[low(mc)] && !out[cc]) out[cc] = bones[low(mc)];
+  }
+  // otra vuelta para los finales (dedos, puntas) que solo salen como «hijo», sin pisar los que ya son de una pareja
+  for (const [m, c] of commandoPairs()) if (bones[low(m)]) out[c] = bones[low(m)];
+  return out;
+}
+
+function commandoPairs(): Pair[] {
   const p: Pair[] = [
     ['Hips', 'hips', 'Spine2', 'chest'],
     ['Spine', 'spine', 'Spine2', 'chest'],
@@ -61,11 +92,11 @@ export interface BakedClip {
  * Traduce una animación de Mixamo al comando. `src`: lo que devuelve FBXLoader (esqueleto de Mixamo, en centímetros, mirando a +Z).
  * `rootMotion`: conservar el avance de la cadera por el suelo (si no, corre «en el sitio» y el avance lo pone la cinemática).
  */
-export function retargetMixamo(src: THREE.Object3D, clip: THREE.AnimationClip, rig: CommandoRig, name: string, fps = 30, rootMotion = true): BakedClip {
+export function retargetMixamo(src: THREE.Object3D, clip: THREE.AnimationClip, rig: CommandoRig, name: string, fps = 30, rootMotion = true, kind: TrooperModel = 'commando'): BakedClip {
   const R = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI); // Mixamo mira a +Z; el comando (su grupo exterior) a −Z
   const sb: Record<string, THREE.Object3D> = {};
   src.traverse((o) => { if ((o as THREE.Bone).isBone) sb[o.name.replace(/^mixamorig:?/, '')] = o; });
-  const list = pairs().filter(([m, r]) => sb[m] && rig.bones[r]);
+  const list = pairs(kind).filter(([m, r]) => sb[m] && rig.bones[r]);
   const root = rig.root;
   const savedMatrix = root.matrix.clone();
   const savedParent = root.parent;
@@ -148,19 +179,23 @@ const round = (v: number) => Math.round(v * 1e4) / 1e4;
 /** Animaciones que descarga el juego al cargar (public/animations/<nombre>.json). */
 export const ANIM_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle'];
 const clips = new Map<string, BakedClip>();
+const clipKey = (n: string, kind: TrooperModel) => (kind === 'commando' ? n : `${kind}/${n}`);
 
-/** Descarga las animaciones ya traducidas (public/animations/<nombre>.json). Si alguna falla, se usan las posturas por código. */
-export async function loadClips(base: string, names: string[]) {
+/**
+ * Descarga las animaciones ya traducidas (public/animations/<nombre>.json; las del clon normal, en animations/clone/).
+ * Si alguna falla, se usan las posturas por código.
+ */
+export async function loadClips(base: string, names: string[], kind: TrooperModel = 'commando') {
   await Promise.all(names.map(async (n) => {
     try {
-      const r = await fetch(`${base}animations/${n}.json`);
+      const r = await fetch(`${base}animations/${kind === 'commando' ? '' : kind + '/'}${n}.json`);
       if (!r.ok) throw new Error(String(r.status));
-      clips.set(n, (await r.json()) as BakedClip);
-    } catch (e) { console.warn(`No se pudo cargar la animación «${n}»`, e); }
+      clips.set(clipKey(n, kind), (await r.json()) as BakedClip);
+    } catch (e) { console.warn(`No se pudo cargar la animación «${n}» (${kind})`, e); }
   }));
 }
-export const getClip = (n: string) => clips.get(n);
-export const registerClip = (c: BakedClip) => clips.set(c.name, c);
+export const getClip = (n: string, kind: TrooperModel = 'commando') => clips.get(clipKey(n, kind));
+export const registerClip = (c: BakedClip, kind: TrooperModel = 'commando') => clips.set(clipKey(c.name, kind), c);
 /** Duración en segundos. */
 export const clipDuration = (c: BakedClip) => (c.frames - 1) / c.fps;
 

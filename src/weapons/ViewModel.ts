@@ -76,6 +76,8 @@ export async function loadBlasterModel(url: string): Promise<boolean> {
 /** Granada en la mano: detonador térmico (public/models/detonator.glb, «Star Wars Genesis - Thermal_detonator_low» de Léonard Doye /
  *  Leoskateman, CC-BY 4.0, ver CRÉDITOS.md; hecho con tools/convert-ship.mjs, 10 cm). Si no carga, la esfera de antes. */
 let detonatorModel: THREE.Object3D | null = null;
+/** El detonador cargado (para el menú EQUIPO), o null si no cargó. */
+export const detonatorModelData = () => detonatorModel;
 export async function loadDetonatorModel(url: string) {
   try { detonatorModel = (await loadGlb(url)).scene; } catch (e) { console.warn('no se pudo cargar el detonador térmico', e); }
 }
@@ -158,7 +160,6 @@ export class ViewModel {
   private gun: THREE.Mesh | null = null;
   private rc = new THREE.Raycaster();
   private kick = 0;
-  private flashSprite: THREE.Sprite;
   private grenade = new THREE.Group();
   private bRaise = 1; // 0 = guardada, 1 = en la mano
   private gRaise = 0;
@@ -212,15 +213,7 @@ export class ViewModel {
       this.modelArms = createFirstPersonArms(1.85, EYE_STAND);
       camera.add(this.modelArms.root); // los agarres de cada mano están en FP_HANDS (sistema del arma)
     } else this.setArms('A');
-    // Destello azul al disparar (dura una fracción de segundo)
-    const fc = document.createElement('canvas'); fc.width = fc.height = 64;
-    const fg = fc.getContext('2d')!;
-    const fgrad = fg.createRadialGradient(32, 32, 0, 32, 32, 32);
-    fgrad.addColorStop(0, 'rgba(255,255,255,1)'); fgrad.addColorStop(0.35, 'rgba(150,215,255,0.85)'); fgrad.addColorStop(1, 'rgba(60,140,255,0)');
-    fg.fillStyle = fgrad; fg.fillRect(0, 0, 64, 64);
-    this.flashSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(fc), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0 }));
-    this.flashSprite.scale.setScalar(0.34);
-    this.muzzle.add(this.flashSprite);
+    // Sin destello en la punta al disparar (fiel a Star Wars: el disparo es solo el rayo; pedido por Víctor)
     this.group.position.set(HIP.x, HIP.y, HIP.z);
     this.group.scale.setScalar(HIP.scale);
     camera.add(this.group);
@@ -398,8 +391,6 @@ export class ViewModel {
   /** `zoom` va de 0 (desde la cadera) a 1 (apuntando): el arma se centra y baja un poco. */
   update(dt: number, heat: number, zoom = 0) {
     this.kick = Math.max(0, this.kick - dt * 9);
-    (this.flashSprite.material as THREE.SpriteMaterial).opacity = Math.max(0, (this.kick - 0.45) / 0.55);
-    this.flashSprite.scale.setScalar(0.28 + 0.2 * this.kick);
     // El arma sube a su sitio (si se había escondido, al empezar tras la cinemática)
     const k = Math.min(1, dt * 11);
     this.bRaise += (1 - this.bRaise) * k;

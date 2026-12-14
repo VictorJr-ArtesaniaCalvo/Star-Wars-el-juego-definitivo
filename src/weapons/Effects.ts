@@ -217,16 +217,7 @@ export class Effects {
     b.active = true;
   }
 
-  /** Destello en la boca del arma al disparar (azul el del jugador, naranja el de los droides). */
-  muzzle(at: THREE.Vector3, who: 'player' | 'enemy') {
-    if (who === 'player') {
-      this.blue.emit(at.x, at.y, at.z, 0, 0, 0, 0.09, 0.3, 0.7);
-      this.blue.emit(at.x, at.y, at.z, 0, 0, 0, 0.06, 0.14, 0.36);
-    } else {
-      this.fire.emit(at.x, at.y, at.z, 0, 0, 0, 0.12, 0.7, 1.5);
-      this.fire.emit(at.x, at.y, at.z, 0, 0, 0, 0.08, 0.35, 0.7);
-    }
-  }
+  // Sin destello en la boca del arma al disparar, ni del jugador ni de los droides (fiel a Star Wars: el disparo es solo el rayo; Víctor).
 
   /** Impacto de un disparo: chispas hacia atrás y polvo en el suelo, destello azul en el escudo, chispas y humo en un droide. */
   impact(at: THREE.Vector3, dir: THREE.Vector3, kind: 'ground' | 'droid' | 'shield' | 'enemy') {

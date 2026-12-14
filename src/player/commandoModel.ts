@@ -71,6 +71,12 @@ async function loadFbxWithTextures(url: string): Promise<THREE.Object3D> {
   return obj;
 }
 
+// ---------- Personaje elegido (menú EQUIPO › PERSONAJE) ----------
+let chosen: TrooperModel = 'commando';
+/** El personaje que ha elegido el jugador (se guarda en los ajustes; lo pone el juego al cargar y al elegirlo en el menú). */
+export function setChosenTrooper(k: TrooperModel) { chosen = k; }
+export const chosenTrooper = () => chosen;
+
 export const loadCommandoModel = (url: string) => loadTrooperModel('commando', url);
 export const commandoModelReady = () => !!models.commando;
 export const trooperModelReady = (id: TrooperModel) => !!models[id];

@@ -5,6 +5,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 export interface MenuActions {
   onPlay: () => void;
+  /** Pantalla EQUIPO (solo desde la pantalla principal) */
+  onEquip?: () => void;
   onQuit: () => void;
   onGoRound: (round: number) => void;
   /** Modo de pruebas: empezar (o, en pausa, saltar) directamente en la arena. */
@@ -39,6 +41,7 @@ export class Menu {
   constructor(private settings: Settings, actions: MenuActions) {
     this.btnPlay.addEventListener('click', actions.onPlay);
     this.btnQuit.addEventListener('click', actions.onQuit);
+    $('btnEquip').addEventListener('click', () => actions.onEquip?.());
     $('btnSettings').addEventListener('click', () => this.showSettings(true));
     $('btnSettingsBack').addEventListener('click', () => this.showSettings(false));
     $('btnTuneHands').addEventListener('click', () => actions.onTuneHands?.());
@@ -167,6 +170,7 @@ export class Menu {
     this.btnPlay.textContent = paused ? 'CONTINUAR' : 'JUGAR';
     this.btnQuit.hidden = !paused;
     $('btnCredits').hidden = paused; // los agradecimientos, solo en la pantalla principal
+    $('btnEquip').hidden = paused; // EQUIPO, también solo ahí (nunca en partida)
     this.root.classList.toggle('main', !paused); // pantalla principal con el fondo de Geonosis; en pausa se ve la partida detrás
     this.showSettings(false);
     $('btnGoRound').hidden = !paused; // solo en pausa: saltar de ronda sin reiniciar

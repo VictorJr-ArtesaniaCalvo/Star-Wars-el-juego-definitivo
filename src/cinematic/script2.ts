@@ -117,13 +117,13 @@ export const TOMAS2: Toma2[] = [
   {
     id: 'combate',
     nombre: '2 · El comando en combate',
-    duracion: 4,
+    duracion: 2, // Víctor: de 4 a 2 s (los chisporroteos de la radio, repartidos en los 2 s)
     angulo: 54,
     temblor: 0.18,
     eventos: [
-      { en: 1.5, tipo: 'chisporroteo', dura: 0.35 },
-      { en: 2.6, tipo: 'chisporroteo', dura: 0.6 },
-      { en: 3.5, tipo: 'chisporroteo', dura: 0.5 },
+      { en: 0.5, tipo: 'chisporroteo', dura: 0.3 },
+      { en: 1.05, tipo: 'chisporroteo', dura: 0.4 },
+      { en: 1.6, tipo: 'chisporroteo', dura: 0.35 },
     ],
   },
   {

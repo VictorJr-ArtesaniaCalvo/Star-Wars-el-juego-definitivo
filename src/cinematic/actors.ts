@@ -6,9 +6,9 @@ import { createB1, poseB1, type B1Bones } from '../enemies/B1Rig';
 import { DROID_SCALE } from '../enemies/sizes';
 import { withDroidWear } from '../enemies/droidWear';
 import { terrainHeight } from '../world/terrain';
-import { createCommandoRig, createTrooperRig, reach, turnWorld, aimBone, trooperModelReady, type CommandoRig, type TrooperModel } from '../player/commandoModel';
-import { blasterModelData } from '../weapons/ViewModel';
-import { applyClip, getClip, type BakedClip } from '../anim/mixamo';
+import { chosenTrooper, createCommandoRig, createTrooperRig, reach, turnWorld, aimBone, trooperModelReady, type CommandoRig, type TrooperModel } from '../player/commandoModel';
+import { blasterModelData, e5ModelData } from '../weapons/ViewModel';
+import { applyClip, commandoNames, getClip, type BakedClip } from '../anim/mixamo';
 
 // «Actores» de la cinemática: solo se ven durante ella y no son parte de la partida (no chocan, no disparan, no piensan).
 //  - La cañonera LAAT en vuelo (el mismo modelo que la estrellada, pero entera y limpia).
@@ -578,9 +578,30 @@ export const DC17_GRIP = new THREE.Vector3(0, -0.17, 0.19);
 
 export const RIFLE_HOLD = { x: 0.14, y: -0.16, z: -0.34, bajoAgachado: 0.35, bajoDePie: 0.12, largo: 0.7 }; // largo: 70 cm (Víctor), igual que el comandante de la cañonera
 
+/** Las animaciones de Mixamo que usan el jugador en las cinemáticas y los clones del menú EQUIPO. */
+export const PLAYER_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle'];
+
+/** ¿Está listo este modelo con todas sus animaciones? */
+export const trooperReady = (k: TrooperModel) => trooperModelReady(k) && PLAYER_CLIPS.every((n) => !!getClip(n, k));
+
+/**
+ * Modelo de MI personaje en las cinemáticas: el elegido en EQUIPO › PERSONAJE (el clon comando o el clon normal de fase I).
+ * Si el clon normal o sus animaciones no cargaron, el comando.
+ */
+export const playerTrooper = (): TrooperModel => (chosenTrooper() === 'clone' && trooperReady('clone') ? 'clone' : 'commando');
+
+/** Arma que lleva en las manos: el DC-17m (el del jugador) o el E-5 de antes (el de los clones compañeros). */
+export type HeldWeapon = 'dc17m' | 'e5';
+
+/**
+ * El clon de las cinemáticas y del menú EQUIPO, con su bláster en las manos. `kind`: el clon comando o el clon normal de fase I
+ * (personaje elegible). Todo el código usa los nombres de los huesos del comando (`B`), que en el clon normal apuntan a los suyos.
+ */
 export class CommandoModel {
   readonly group = new THREE.Group();
   private rig: CommandoRig;
+  /** Huesos con los nombres del comando (en el clon normal, sus equivalentes). */
+  private B: Record<string, THREE.Bone>;
   private rifle = new THREE.Group();
   private gripR = new THREE.Object3D();
   private gripL = new THREE.Object3D();
@@ -589,12 +610,13 @@ export class CommandoModel {
   private right = new THREE.Vector3();
   private v = new THREE.Vector3();
 
-  constructor(height: number) {
-    this.rig = createCommandoRig(height);
+  constructor(height: number, readonly kind: TrooperModel = 'commando', readonly weapon: HeldWeapon = 'dc17m') {
+    this.rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height);
+    this.B = commandoNames(kind, this.rig.bones);
     this.group.add(this.rig.root);
     for (const m of this.rig.meshes) m.castShadow = true;
-    // bláster en las manos: el mismo modelo que usa el jugador (si no cargó, una caja oscura)
-    const bm = blasterModelData();
+    // bláster en las manos: el mismo modelo que usa el jugador o el E-5 de antes (si no cargó, una caja oscura)
+    const bm = weapon === 'e5' ? e5ModelData() : blasterModelData();
     if (bm) {
       bm.geo.computeBoundingBox();
       const bb = bm.geo.boundingBox!, len = bb.max.z - bb.min.z, s = RIFLE_HOLD.largo / len;
@@ -635,25 +657,31 @@ export class CommandoModel {
    * Agarre del bláster en la mano derecha (el arma «pegada» a la muñeca, como en cualquier juego). Se calcula una vez con una postura de
    * referencia en la que el arma apunta recta al frente (`calibrateGrip`); hasta entonces se coloca entre las dos manos.
    */
-  private static grip: THREE.Matrix4 | null = null;
+  private static grips = new Map<string, THREE.Matrix4>();
+  private get gripKey() { return `${this.kind}/${this.weapon}`; }
+  private get grip() { return CommandoModel.grips.get(this.gripKey) ?? null; }
 
   /** Toma como referencia la postura de `c` en el segundo `t`: el arma recta al frente y horizontal, con el mango en la mano derecha. */
   calibrateGrip(c: BakedClip, t: number) {
     this.rig.reset();
     applyClip(this.rig, c, t, false);
     this.group.updateMatrixWorld(true);
-    const b = this.rig.bones;
+    const b = this.B;
     const fwd = new THREE.Vector3(0, 0, -1).transformDirection(this.group.matrixWorld);
-    CommandoModel.grip = null;
+    CommandoModel.grips.delete(this.gripKey);
     this.placeRifleBetween(fwd);
-    CommandoModel.grip = b.rightwrist.matrixWorld.clone().invert().multiply(this.rifle.matrixWorld);
+    CommandoModel.grips.set(this.gripKey, b.rightwrist.matrixWorld.clone().invert().multiply(this.rifle.matrixWorld));
   }
 
-  /** Giro del arma respecto a la muñeca derecha (para el comandante de la cañonera), o null si aún no se ha calculado. */
+  /** ¿Ya se calculó el agarre de este modelo con esta arma? */
+  get calibrated() { return !!this.grip; }
+
+  /** Giro del DC-17m respecto a la muñeca derecha del comando (para el comandante de la cañonera), o null si aún no se ha calculado. */
   static gripRotation() {
-    if (!CommandoModel.grip) return null;
+    const g = CommandoModel.grips.get('commando/dc17m');
+    if (!g) return null;
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
-    CommandoModel.grip.decompose(p, q, sc);
+    g.decompose(p, q, sc);
     return q;
   }
 
@@ -664,7 +692,7 @@ export class CommandoModel {
    */
   animateMix(a: { clip: BakedClip; t: number; loop?: boolean }, b: { clip: BakedClip; t: number; loop?: boolean; w: number; hips?: boolean } | null,
     o: { helmet?: number; lookUp?: number; lookSide?: number; leftOnGun?: number } = {}) {
-    const r = this.rig, bn = r.bones;
+    const r = this.rig, bn = this.B;
     r.reset();
     applyClip(r, a.clip, a.t, a.loop ?? false);
     if (b && b.w > 0.001) applyClip(r, b.clip, b.t, b.loop ?? false, Math.min(1, b.w), b.hips ?? true);
@@ -714,18 +742,18 @@ export class CommandoModel {
   }
 
   /** Posición de la cadera en el mundo (para medir cuánto avanza una animación). */
-  hipsWorld(out: THREE.Vector3) { return this.rig.bones.hips.getWorldPosition(out); }
+  hipsWorld(out: THREE.Vector3) { return this.B.hips.getWorldPosition(out); }
 
   /** Solo para pruebas: los huesos del comando. */
-  get debugBones() { return this.rig.bones;
+  get debugBones() { return this.B;
   }
 
   /** Coloca el bláster en la mano derecha y lleva la izquierda a la empuñadura delantera (`leftOnGun` 0..1). */
   private holdRifle(leftOnGun: number) {
-    const b = this.rig.bones;
-    if (CommandoModel.grip) {
+    const b = this.B, grip = this.grip;
+    if (grip) {
       this.group.updateMatrixWorld(true);
-      const m = this.group.matrixWorld.clone().invert().multiply(b.rightwrist.matrixWorld).multiply(CommandoModel.grip);
+      const m = this.group.matrixWorld.clone().invert().multiply(b.rightwrist.matrixWorld).multiply(grip);
       m.decompose(this.rifle.position, this.rifle.quaternion, this.rifle.scale);
       this.rifle.rotation.setFromQuaternion(this.rifle.quaternion);
       this.rifle.updateMatrixWorld(true);
@@ -741,7 +769,7 @@ export class CommandoModel {
 
   /** Centro de la palma derecha (entre la muñeca y el nudillo del dedo corazón). */
   private palmR() {
-    const b = this.rig.bones;
+    const b = this.B;
     return b.rightwrist.getWorldPosition(new THREE.Vector3()).lerp(b.middlefinger1r.getWorldPosition(new THREE.Vector3()), 0.55);
   }
 
@@ -763,7 +791,7 @@ export class CommandoModel {
 
   /** Igual que el provisional: `crouch` 1 = agachado → 0 = de pie; `peek` = se asoma; `tap` = mano izquierda al casco. */
   pose(crouch: number, peek: number, tap: number, t = 0) {
-    const b = this.rig.bones, c = crouch;
+    const b = this.B, c = crouch;
     const L = (a: number, z: number, k: number) => a + (z - a) * k;
     const W = (x: number, y: number, z: number) => this.group.localToWorld(new THREE.Vector3(x, y, z)); // punto del marco del comando → mundo
     this.rig.reset();

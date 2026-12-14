@@ -20,6 +20,8 @@ export interface SettingsData {
    * quita tonos agudísimos que casi no se oyen (por encima de 16.000 Hz). Se aplica al abrir el juego (el interruptor recarga).
    */
   lightAudio: boolean;
+  /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando o el clon normal de fase I. */
+  character: 'commando' | 'clone';
 }
 
 const KEY = 'geonosis.settings.v1';
@@ -36,6 +38,7 @@ const DEFAULTS: SettingsData = {
   showFps: false,
   newAmbience: true,
   lightAudio: true,
+  character: 'commando',
 };
 
 export class Settings {

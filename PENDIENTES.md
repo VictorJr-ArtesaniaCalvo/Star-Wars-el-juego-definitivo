@@ -10,17 +10,18 @@ Lista guardada el 2026-12-14 para ir desarrollándola **poco a poco, por partes 
 - Prioridad: que siga fluido en el iPhone (PWA), con controles táctiles y con mando.
 - El modo pruebas (ronda movida a mano, etc.) NO cuenta para récords, puntos ni pantalla de resultados.
 - Fidelidad a Star Wars: sin fogonazo en la punta del cañón al disparar; el disparo es solo el rayo.
-  - **Quitar el destello de la punta del arma** (confirmado por Víctor el 2026-12-14): hoy el arma en primera persona lo tiene (`flashSprite` en `src/weapons/ViewModel.ts`). Hacerlo cuando Víctor lo pida.
+  - ✅ Quitado el destello de la punta del arma (2026-12-14): ni en primera persona, ni la chispa de la boca del arma del jugador, ni la de los droides, ni en las cinemáticas. Quedan los destellos de impacto.
 - Los ajustes de calidad gráfica ya están hechos.
 
 ## Escenario y cinemáticas
 - Revisar algunas tomas de la cinemática inicial.
-- Ajustar la duración del momento del disparo en la segunda cinemática (toma 2 del paso a la arena: el comando dispara arrodillado tras la caja).
+- ✅ (2026-12-14) Momento del disparo de la segunda cinemática (toma 2 del paso a la arena) bajado de 4 a 2 s.
 
 ## Progresión y personalización
 - Sistema de puntos permanente: al acabar la partida, puntos según las rondas aguantadas.
 - Menú de mejoras fuera de la partida: mejorar las armas de forma permanente y también las estadísticas de los clones compañeros.
 - Skins del clon comando elegibles desde el menú principal (las skins las aportará Víctor), desbloqueables con puntos.
+  - ✅ (2026-12-14) Pantalla EQUIPO hecha (armas, arrojadizos, personaje, compañeros; los que faltan, en silueta con «Próximamente»). Ya se puede elegir entre clon comando y clon de fase I (cinemáticas). ⏳ Fase 2: brazos del clon en primera persona. Faltan los puntos y el desbloqueo.
 - Armas elegibles y desbloqueables con puntos: buscar modelos y efectos de disparo; decidir cómo funciona la mirilla del francotirador.
 - Granadas elegibles: electroshock y otros tipos de detonador térmico.
 

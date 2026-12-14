@@ -3,7 +3,7 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import { CineSounds, laatPeak } from '../audio/CineSounds';
 import { Voices } from '../audio/Voices';
 import type { Effects } from '../weapons/Effects';
-import { buildFlyingLaat, CommandoModel } from './actors';
+import { buildFlyingLaat, CommandoModel, playerTrooper, PLAYER_CLIPS } from './actors';
 import { createB1, poseB1, type B1Bones } from '../enemies/B1Rig';
 import { createDroideka, dekaBounds, poseDroideka, ROLL, type DekaBones } from '../enemies/DroidekaRig';
 import { DROID_SCALE } from '../enemies/sizes';
@@ -138,7 +138,7 @@ export class ArenaCinematic {
 
   /** ¿Se puede poner? (hace falta el modelo del comando y sus animaciones; si no, el juego hace el fundido de siempre). */
   static ready() {
-    return commandoModelReady() && ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle'].every((n) => !!getClip(n));
+    return commandoModelReady() && PLAYER_CLIPS.every((n) => !!getClip(n));
   }
 
   /** Primera toma que ya es en la arena (las de antes necesitan el cañón). */
@@ -154,12 +154,14 @@ export class ArenaCinematic {
     const root = new THREE.Group();
     root.name = 'cinematica-arena';
     this.root = root;
+    // mi personaje (el elegido en EQUIPO › PERSONAJE) con sus animaciones
+    const kind = playerTrooper();
     this.clips = {
-      run: getClip('Rifle_Run')!, stop: getClip('Rifle_Run_To_Stop')!, crouch: getClip('Crouch_Rapid_Fire')!,
-      kneel: getClip('Rifle_Kneel_To_Stand')!, idle: getClip('Rifle_Idle')!, aim: getClip('Rifle_Aiming_Idle')!,
+      run: getClip('Rifle_Run', kind)!, stop: getClip('Rifle_Run_To_Stop', kind)!, crouch: getClip('Crouch_Rapid_Fire', kind)!,
+      kneel: getClip('Rifle_Kneel_To_Stand', kind)!, idle: getClip('Rifle_Idle', kind)!, aim: getClip('Rifle_Aiming_Idle', kind)!,
     };
     // comando (con el agarre del arma calculado con la postura de disparo agachado)
-    const cmd = new CommandoModel(1.85);
+    const cmd = new CommandoModel(1.85, kind);
     cmd.calibrateGrip(this.clips.crouch, 0);
     for (const m of cmd.group.children) m.traverse((o) => { o.castShadow = true; });
     root.add(cmd.group);
@@ -507,7 +509,7 @@ export class ArenaCinematic {
   // ---------- Disparos ----------
   private shootBolt(from: THREE.Vector3, to: THREE.Vector3, enemy: boolean, kind: Pending['kind']) {
     const fx = this.d.effects;
-    if (enemy) { fx.enemyBolt(from, to); fx.muzzle(from, 'enemy'); } else { fx.bolt(from, to); fx.muzzle(from, 'player'); }
+    if (enemy) fx.enemyBolt(from, to); else fx.bolt(from, to);
     const dist = from.distanceTo(to);
     this.pending.push({ at: this.t + dist / (enemy ? 95 : 170), p: to.clone(), d: to.clone().sub(from).normalize(), kind });
     const cam = this.d.camera.position;

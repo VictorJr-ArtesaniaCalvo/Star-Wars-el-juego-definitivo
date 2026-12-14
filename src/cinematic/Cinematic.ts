@@ -4,7 +4,7 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import { CineSounds } from '../audio/CineSounds';
 import { RAFAGA_ESTATICA, Voices } from '../audio/Voices';
 import type { Effects } from '../weapons/Effects';
-import { B1Walkers, buildCloneLegs, buildFlyingLaat, buildShipTroopers, Commando, CommandoModel } from './actors';
+import { B1Walkers, buildCloneLegs, buildFlyingLaat, buildShipTroopers, Commando, CommandoModel, playerTrooper } from './actors';
 import { commandoModelReady } from '../player/commandoModel';
 import { getClip } from '../anim/mixamo';
 import { COMANDO, DROIDES, ESTATURA, PIERNAS, SALIDA, TOMAS, VUELO, type Actor, type Camara, type Evento, type Postura, type Punto, type Toma, type Vista } from './script';
@@ -89,14 +89,36 @@ export class Cinematic {
   /** Duración total (s). */
   get duration() { return this.total; }
 
+  /** Mi personaje (el elegido en EQUIPO › PERSONAJE). Si se cambia en el menú, se vuelve a crear la próxima vez. */
+  private makeCommando() {
+    const kind = playerTrooper();
+    const c = commandoModelReady() ? new CommandoModel(ESTATURA.comando, kind) : new Commando(ESTATURA.comando);
+    // agarre del arma para las animaciones de Mixamo: el de la postura de disparo agachado (el arma recta al frente)
+    const ref = getClip('Crouch_Rapid_Fire', kind);
+    if (ref && c instanceof CommandoModel) c.calibrateGrip(ref, 0);
+    // el comandante de la cañonera es siempre un clon comando: su agarre se calcula aunque yo lleve el clon normal
+    const refC = getClip('Crouch_Rapid_Fire');
+    if (kind !== 'commando' && refC && commandoModelReady()) new CommandoModel(ESTATURA.comando).calibrateGrip(refC, 0);
+    return c;
+  }
+
   private ensureActors() {
-    if (this.ship) return;
+    if (this.ship) {
+      // ¿ha cambiado mi personaje en el menú? → se cambia solo él
+      if (this.commando instanceof CommandoModel && this.commando.kind !== playerTrooper()) {
+        const old = this.commando.group, vis = old.visible;
+        this.commando = this.makeCommando();
+        this.commando.group.position.copy(old.position);
+        this.commando.group.rotation.copy(old.rotation);
+        this.commando.group.visible = vis;
+        old.parent?.add(this.commando.group);
+        old.removeFromParent();
+      }
+      return;
+    }
     const { scene } = this.d;
     this.ship = buildFlyingLaat();
-    this.commando = commandoModelReady() ? new CommandoModel(ESTATURA.comando) : new Commando(ESTATURA.comando);
-    // agarre del arma para las animaciones de Mixamo: el de la postura de disparo agachado (el arma recta al frente)
-    const ref = getClip('Crouch_Rapid_Fire');
-    if (ref && this.commando instanceof CommandoModel) this.commando.calibrateGrip(ref, 0);
+    this.commando = this.makeCommando();
     // los dos soldados de la puerta: los modelos de verdad (clon normal y comando); si no cargaron, las piernas provisionales
     const troopers = buildShipTroopers(ESTATURA, PIERNAS.separacion);
     this.legs = troopers.ready ? troopers : buildCloneLegs(ESTATURA.clon, PIERNAS.separacion);

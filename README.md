@@ -20,6 +20,10 @@ Proyecto personal y experimental.
 - Extras: salto, brújula azul, indicador de daño direccional, chispas y humo al destruir droides, y curación (kits médicos que sueltan los droides, +30 al superar una ronda).
 - **Fase 4 (hecha):** 4 granadas por partida, con explosión de área. · Fase 5: más enemigos. · Fase 6: mejoras visuales y sonido.
 
+## Equipo
+
+En la pantalla principal, **EQUIPO** abre las armas, los arrojadizos, el personaje y los compañeros. Cada opción se ve en 3D girando (se gira con el dedo y se pasa a la siguiente deslizando o con las flechas). Lo que aún no está sale en silueta con un candado y «PRÓXIMAMENTE». De momento se puede elegir el personaje (clon comando o clon de fase I), que sale en las cinemáticas; la elección se guarda.
+
 ## Cinemática inicial
 
 Unos 26 segundos al pulsar JUGAR por primera vez desde que abres la app (no se repite al reintentar ni al volver a jugar desde el menú). En el menú de inicio, **VER CINEMÁTICA INICIAL** la vuelve a poner y después empieza la partida. Se puede omitir con el botón traslúcido «OMITIR» (abajo a la derecha), Esc, Espacio, Intro o el botón A / Options del mando. La música empieza con la cinemática y sigue sin cortarse en la partida.

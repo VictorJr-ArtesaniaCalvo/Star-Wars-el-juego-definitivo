@@ -2,7 +2,7 @@
 // Con `npm run dev`: /tools/anim-preview/index.html  · window.api.show(nombre, segundo, vista, conEsqueleto) · window.api.bake() → JSON de cada una.
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { loadCommandoModel, createCommandoRig } from '../../src/player/commandoModel';
+import { loadCommandoModel, loadTrooperModel, createTrooperRig, type TrooperModel } from '../../src/player/commandoModel';
 import { loadBlasterModel, blasterModelData } from '../../src/weapons/ViewModel';
 import { CommandoModel, RIFLE_HOLD } from '../../src/cinematic/actors';
 import { retargetMixamo, clipDuration, type BakedClip } from '../../src/anim/mixamo';
@@ -35,11 +35,13 @@ grid.position.y = 0.002;
 scene.add(grid);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 100);
 
-await Promise.all([loadBlasterModel('/models/blaster.bin'), loadCommandoModel('/models/commando.glb')]);
+// ?modelo=clone → el clon normal de fase I (sus animaciones van a public/animations/clone/)
+const KIND: TrooperModel = new URLSearchParams(location.search).get('modelo') === 'clone' ? 'clone' : 'commando';
+await Promise.all([loadBlasterModel('/models/blaster.bin'), KIND === 'clone' ? loadTrooperModel('clone', '/models/clone/clone.fbx') : loadCommandoModel('/models/commando.glb')]);
 // ?arma=0.5 → largo del arma en metros (el juego usa RIFLE_HOLD.largo)
 const armaLargo = Number(new URLSearchParams(location.search).get('arma'));
 if (armaLargo) RIFLE_HOLD.largo = armaLargo;
-const commando = new CommandoModel(1.85);
+const commando = new CommandoModel(1.85, KIND);
 scene.add(commando.group);
 
 // esqueleto original de Mixamo al lado, para comparar (líneas)
@@ -49,10 +51,10 @@ for (const n of CLIPS) {
   sources[n] = { obj, clip: obj.animations[0], mixer: new THREE.AnimationMixer(obj) };
 }
 const baked: Record<string, BakedClip> = {};
-const rig = createCommandoRig(1.85);
+const rig = createTrooperRig(KIND, 1.85);
 /** Imágenes por segundo al guardar: la de reposo es lenta y larga (8,6 s), con 15 basta y pesa la mitad. */
 const FPS: Record<string, number> = { Rifle_Idle: 15, Rifle_Aiming_Idle: 15 };
-for (const n of CLIPS) baked[n] = retargetMixamo(sources[n].obj, sources[n].clip, rig, n, FPS[n] ?? 30, !IN_PLACE.has(n));
+for (const n of CLIPS) baked[n] = retargetMixamo(sources[n].obj, sources[n].clip, rig, n, FPS[n] ?? 30, !IN_PLACE.has(n), KIND);
 commando.calibrateGrip(baked.Crouch_Rapid_Fire, 0); // agarre del arma: el de la postura de disparo agachado
 
 const refHolder = new THREE.Group();
@@ -102,7 +104,7 @@ function show(name: string, t: number, view = 'tres4', ref = false) {
   const v = VIEWS[view] ?? VIEWS.tres4;
   // la cámara sigue a la cadera por el suelo (en las animaciones que avanzan)
   const hips = new THREE.Vector3();
-  commando.group.traverse((o) => { if ((o as THREE.Bone).isBone && /^Hips/.test(o.name)) o.getWorldPosition(hips); });
+  commando.debugBones.hips.getWorldPosition(hips);
   const off = new THREE.Vector3(ref ? 0 : hips.x, 0, hips.z);
   camera.fov = v.fov ?? 40;
   camera.updateProjectionMatrix();
@@ -146,6 +148,8 @@ function gunAlpha(a: number) {
   gunAlpha,
   show,
   bake: () => Object.fromEntries(CLIPS.map((n) => [n, JSON.stringify(baked[n])])),
+  bones: () => Object.keys(rig.bones),
+  baked: () => Object.fromEntries(CLIPS.map((n) => [n, baked[n].bones.length])),
   durations: () => Object.fromEntries(CLIPS.map((n) => [n, clipDuration(baked[n])])),
 };
 // sin pruebas automáticas: reproduce la primera en bucle
