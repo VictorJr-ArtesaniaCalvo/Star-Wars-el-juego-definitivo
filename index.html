@@ -189,36 +189,36 @@
     </div>
   </div>
 
-  <!-- Equipo (solo desde la pantalla principal): armas, arrojadizos, personaje y compañeros (src/ui/EquipMenu.ts) -->
+  <!-- Equipo (solo desde la pantalla principal): menú fijo a la izquierda (personaje, armas, arrojadizos, refuerzos), el modelo 3D en el
+       centro con las flechas a sus lados, y a la derecha el nombre, las barras y EQUIPAR (src/ui/EquipMenu.ts) -->
   <div id="equipScreen" hidden>
-    <div id="equipHome">
-      <div class="screenHead equipHead"><button id="btnEquipBack" class="ghost back">‹ VOLVER</button><h1 class="screenTitle">EQUIPO</h1></div>
-      <div class="equipCats">
-        <button class="ghost" data-cat="armas">ARMAS</button>
-        <button class="ghost" data-cat="arrojadizos">ARROJADIZOS</button>
-        <button class="ghost" data-cat="personaje">PERSONAJE</button>
-        <button class="ghost" data-cat="companeros">COMPAÑEROS</button>
-      </div>
-    </div>
-    <div id="equipView" hidden>
-      <div id="equipStage"></div>
-      <div class="screenHead equipHead"><button id="btnEquipViewBack" class="ghost back">‹ VOLVER</button><h1 id="equipTitle" class="screenTitle"></h1></div>
+    <div id="equipStage"></div>
+    <nav id="equipNav">
+      <button id="btnEquipBack" class="ghost back">‹ VOLVER</button>
+      <div class="equipNavTitle">EQUIPO</div>
+      <button class="ghost" data-cat="personaje">PERSONAJE</button>
+      <button class="ghost" data-cat="armas">ARMAS</button>
+      <button class="ghost" data-cat="arrojadizos">ARROJADIZOS</button>
+      <button class="ghost" data-cat="companeros">REFUERZOS</button>
+    </nav>
+    <div id="equipCenter">
+      <h1 id="equipTitle" class="screenTitle"></h1>
       <button id="equipPrev" class="equipArrow" aria-label="Anterior">‹</button>
       <button id="equipNext" class="equipArrow" aria-label="Siguiente">›</button>
-      <div id="equipLock" hidden>
-        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4.5" y="10" width="15" height="11" rx="2" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="#000"/></svg>
-        <span>PRÓXIMAMENTE</span>
+    </div>
+    <div id="equipLock" hidden>
+      <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4.5" y="10" width="15" height="11" rx="2" fill="currentColor"/><circle cx="12" cy="15" r="1.6" fill="#000"/></svg>
+      <span>PRÓXIMAMENTE</span>
+    </div>
+    <div id="equipInfo">
+      <div id="equipName"></div>
+      <div id="equipStats" hidden>
+        <div class="stat"><span>DAÑO</span><div id="statDano" class="bar"><i></i></div></div>
+        <div class="stat"><span>CADENCIA</span><div id="statCadencia" class="bar"><i></i></div></div>
+        <div class="stat"><span>CALOR</span><div id="statCalor" class="bar"><i></i></div></div>
       </div>
-      <div id="equipInfo">
-        <div id="equipName"></div>
-        <div id="equipStats" hidden>
-          <div class="stat"><span>DAÑO</span><div id="statDano" class="bar"><i></i></div></div>
-          <div class="stat"><span>CADENCIA</span><div id="statCadencia" class="bar"><i></i></div></div>
-          <div class="stat"><span>CALOR</span><div id="statCalor" class="bar"><i></i></div></div>
-        </div>
-        <button id="equipBtn" class="big">EQUIPAR</button>
-        <div id="equipDots"></div>
-      </div>
+      <button id="equipBtn" class="big">EQUIPAR</button>
+      <div id="equipDots"></div>
     </div>
   </div>
 

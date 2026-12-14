@@ -611,7 +611,7 @@ export class CommandoModel {
   private v = new THREE.Vector3();
 
   constructor(height: number, readonly kind: TrooperModel = 'commando', readonly weapon: HeldWeapon = 'dc17m') {
-    this.rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height);
+    this.rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height, 1, true); // clon: desde la postura de la piel
     this.B = commandoNames(kind, this.rig.bones);
     this.group.add(this.rig.root);
     for (const m of this.rig.meshes) m.castShadow = true;

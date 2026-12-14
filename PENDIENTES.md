@@ -21,7 +21,7 @@ Lista guardada el 2026-12-14 para ir desarrollándola **poco a poco, por partes 
 - Sistema de puntos permanente: al acabar la partida, puntos según las rondas aguantadas.
 - Menú de mejoras fuera de la partida: mejorar las armas de forma permanente y también las estadísticas de los clones compañeros.
 - Skins del clon comando elegibles desde el menú principal (las skins las aportará Víctor), desbloqueables con puntos.
-  - ✅ (2026-12-14) Pantalla EQUIPO hecha (armas, arrojadizos, personaje, compañeros; los que faltan, en silueta con «Próximamente»). Ya se puede elegir entre clon comando y clon de fase I (cinemáticas). ⏳ Fase 2: brazos del clon en primera persona. Faltan los puntos y el desbloqueo.
+  - ✅ (2026-12-14) Pantalla EQUIPO hecha (personaje, armas, arrojadizos, refuerzos; los que faltan, en silueta con «Próximamente»). Ya se puede elegir entre clon comando y clon de fase I (cinemáticas). ⏳ Fase 2: brazos del clon en primera persona. Faltan los puntos y el desbloqueo.
 - Armas elegibles y desbloqueables con puntos: buscar modelos y efectos de disparo; decidir cómo funciona la mirilla del francotirador.
 - Granadas elegibles: electroshock y otros tipos de detonador térmico.
 

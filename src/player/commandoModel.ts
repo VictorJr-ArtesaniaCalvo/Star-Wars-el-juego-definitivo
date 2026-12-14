@@ -93,8 +93,13 @@ export interface CommandoRig {
   reset(): void;
 }
 
-/** Una copia del modelo, lista para posar. `facing`: hacia dónde mira el modelo original (+1 = +Z, −1 = −Z). */
-export function createTrooperRig(id: TrooperModel, height: number, facing = 1): CommandoRig {
+/**
+ * Una copia del modelo, lista para posar. `facing`: hacia dónde mira el modelo original (+1 = +Z, −1 = −Z).
+ * `bindRest`: la postura de origen es la de la piel (con la que se modeló la malla) en vez de la que trae el archivo. En el clon de fase I
+ * son distintas (brazos 12°, manos 16°, dedos hasta 25°): partiendo de la del archivo, la armadura quedaba torcida sobre los huesos
+ * al animarlo (Víctor). Las animaciones del clon se traducen y se usan con esta.
+ */
+export function createTrooperRig(id: TrooperModel, height: number, facing = 1, bindRest = false): CommandoRig {
   const src = models[id]!;
   const model = cloneSkinned(src.scene) as THREE.Object3D;
   const root = new THREE.Group();
@@ -104,6 +109,7 @@ export function createTrooperRig(id: TrooperModel, height: number, facing = 1): 
   inner.scale.setScalar(height / src.restHeight);
   root.add(inner);
   root.updateMatrixWorld(true);
+  if (bindRest) toBindPose(model);
   const box = new THREE.Box3().setFromObject(root, true);
   inner.position.y = -box.min.y; // pies en el suelo
   const bones: Record<string, THREE.Bone> = {};
@@ -130,6 +136,32 @@ export function createTrooperRig(id: TrooperModel, height: number, facing = 1): 
 }
 
 export const createCommandoRig = (height: number) => createTrooperRig('commando', height);
+
+/**
+ * Pone los huesos en la postura con la que se unió la piel a la malla (la malla queda tal cual se modeló). Cada malla del clon trae
+ * su propia copia de los huesos (una dentro de otra): se colocan todas, de padres a hijos.
+ */
+function toBindPose(model: THREE.Object3D) {
+  const meshes: THREE.SkinnedMesh[] = [];
+  model.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+  const depth = (o: THREE.Object3D) => { let d = 0; for (let p = o.parent; p; p = p.parent) d++; return d; };
+  const all: Array<{ b: THREE.Bone; world: THREE.Matrix4 }> = [];
+  for (const m of meshes) {
+    const bindInv = m.bindMatrix.clone().invert(); // (bindMatrixInverse cambia con la malla en el modo «attached»: no vale)
+    m.skeleton.bones.forEach((b, i) => {
+      // la malla sale sin deformar cuando mallaMundo⁻¹ · huesoMundo · inversaDeUnión · bindMatrix = identidad
+      all.push({ b, world: m.matrixWorld.clone().multiply(bindInv).multiply(m.skeleton.boneInverses[i].clone().invert()) });
+    });
+  }
+  all.sort((x, y) => depth(x.b) - depth(y.b));
+  const local = new THREE.Matrix4();
+  for (const { b, world } of all) {
+    b.parent!.updateWorldMatrix(true, false);
+    local.copy(b.parent!.matrixWorld).invert().multiply(world);
+    local.decompose(b.position, b.quaternion, b.scale);
+    b.updateMatrixWorld(true);
+  }
+}
 
 // ---------- Ayudas para posar ----------
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();

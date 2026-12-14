@@ -7,9 +7,9 @@ import { loadBlasterModel, blasterModelData } from '../../src/weapons/ViewModel'
 import { CommandoModel, RIFLE_HOLD } from '../../src/cinematic/actors';
 import { retargetMixamo, clipDuration, type BakedClip } from '../../src/anim/mixamo';
 
-export const CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle'];
+export const CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming'];
 /** Las que corren «en el sitio» (el avance lo pone la cinemática): sin avance de la cadera. */
-const IN_PLACE = new Set(['Rifle_Run', 'Crouch_Rapid_Fire', 'Rifle_Idle', 'Rifle_Aiming_Idle']);
+const IN_PLACE = new Set(['Rifle_Run', 'Crouch_Rapid_Fire', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming']);
 
 const info = document.getElementById('info')!;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -51,9 +51,9 @@ for (const n of CLIPS) {
   sources[n] = { obj, clip: obj.animations[0], mixer: new THREE.AnimationMixer(obj) };
 }
 const baked: Record<string, BakedClip> = {};
-const rig = createTrooperRig(KIND, 1.85);
+const rig = createTrooperRig(KIND, 1.85, 1, KIND !== 'commando'); // clon: desde la postura de la piel (como CommandoModel)
 /** Imágenes por segundo al guardar: la de reposo es lenta y larga (8,6 s), con 15 basta y pesa la mitad. */
-const FPS: Record<string, number> = { Rifle_Idle: 15, Rifle_Aiming_Idle: 15 };
+const FPS: Record<string, number> = { Rifle_Idle: 15, Rifle_Aiming_Idle: 15, Rifle_Idle_2: 15, Rifle_Idle_3: 15, Idle_Crouching_Aiming: 15 };
 for (const n of CLIPS) baked[n] = retargetMixamo(sources[n].obj, sources[n].clip, rig, n, FPS[n] ?? 30, !IN_PLACE.has(n), KIND);
 commando.calibrateGrip(baked.Crouch_Rapid_Fire, 0); // agarre del arma: el de la postura de disparo agachado
 
@@ -71,6 +71,7 @@ const VIEWS: Record<string, { p: [number, number, number]; t: [number, number, n
   tres4: { p: [2.2, 1.6, -2.6], t: [0, 0.85, 0] },
   cerca: { p: [1.1, 1.45, -1.3], t: [0, 1.1, 0], fov: 32 },
   detras: { p: [-1.6, 1.5, 2.6], t: [0, 0.9, -0.5] },
+  pies: { p: [1.5, 0.3, -0.6], t: [0, 0.1, 0], fov: 30 },
 };
 
 function show(name: string, t: number, view = 'tres4', ref = false) {
@@ -149,6 +150,91 @@ function gunAlpha(a: number) {
   show,
   bake: () => Object.fromEntries(CLIPS.map((n) => [n, JSON.stringify(baked[n])])),
   bones: () => Object.keys(rig.bones),
+  /** Postura de origen (sin animación), para comparar la malla con su esqueleto. */
+  rest: (view = 'frente') => {
+    (commando as unknown as { rig: { reset(): void } }).rig.reset();
+    const v = VIEWS[view] ?? VIEWS.frente;
+    camera.fov = v.fov ?? 40; camera.updateProjectionMatrix();
+    camera.position.set(...v.p); camera.lookAt(new THREE.Vector3(...v.t));
+    renderer.render(scene, camera);
+  },
+  /** Huesos de cada malla: ¿son los mismos objetos? ¿quién es su padre? */
+  skel: () => {
+    const meshes: THREE.SkinnedMesh[] = [];
+    rig.root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+    const first = new Set(meshes[0].skeleton.bones);
+    const v = new THREE.Vector3(), q = new THREE.Quaternion(), w = new THREE.Vector3();
+    return meshes.map((m) => ({ name: m.name, shared: m.skeleton.bones.filter((b) => first.has(b)).length,
+      sample: m.skeleton.bones.filter((b) => /^(Hips|LeftArm|LeftForeArm|Spine2|LeftLeg)$/.test(b.name)).map((b) => {
+        b.getWorldPosition(v); b.getWorldQuaternion(q);
+        const twin = meshes[0].skeleton.bones.find((x) => x.name === b.name)!;
+        twin.getWorldPosition(w);
+        return `${b.name} padre=${b.parent?.name}${first.has(b.parent as THREE.Bone) ? '(del casco)' : ''} dist=${v.distanceTo(w).toFixed(3)}`;
+      }) }));
+  },
+  /** En la postura de origen, ¿la piel está sin deformar? (matriz de cada hueso respecto a su unión con la malla; 0 = perfecto) */
+  bindCheck: () => {
+    (commando as unknown as { rig: { reset(): void } }).rig.reset();
+    const meshes: THREE.SkinnedMesh[] = [];
+    rig.root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+    rig.reset();
+    const out: string[] = [];
+    for (const m of meshes) {
+      const worst: Array<[number, string]> = [];
+      m.skeleton.bones.forEach((b, i) => {
+        const M = new THREE.Matrix4().copy(m.bindMatrixInverse).multiply(b.matrixWorld).multiply(m.skeleton.boneInverses[i]).multiply(m.bindMatrix);
+        const pos = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+        M.decompose(pos, q, sc);
+        const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
+        worst.push([ang, `${b.name} ${ang.toFixed(1)}° mov ${pos.length().toFixed(3)} esc ${sc.x.toFixed(2)}`]);
+      });
+      worst.sort((a, b) => b[0] - a[0]);
+      out.push(`${m.name}: ` + worst.filter((w) => !/Hand[A-Z]/.test(w[1])).slice(0, 30).map((w) => w[1]).join(' | '));
+    }
+    return out;
+  },
+  /** El modelo con su propio esqueleto encima (líneas). `bind`: en la postura con la que se unió la piel. */
+  ownSkel: (view = 'frente', bind = false, clip = '', t = 1) => {
+    const cm = commando as unknown as { rig: { reset(): void; root: THREE.Object3D; meshes: THREE.SkinnedMesh[] } };
+    if (clip) commando.animate(baked[clip], t, false, 1); else cm.rig.reset();
+    if (bind) { cm.rig.meshes[0].skeleton.pose(); cm.rig.root.updateMatrixWorld(true); }
+    const h = new THREE.SkeletonHelper(cm.rig.root);
+    (h.material as THREE.LineBasicMaterial).depthTest = false;
+    h.renderOrder = 10;
+    scene.add(h);
+    const v = VIEWS[view] ?? VIEWS.frente;
+    camera.fov = v.fov ?? 40; camera.updateProjectionMatrix();
+    camera.position.set(...v.p); camera.lookAt(new THREE.Vector3(...v.t));
+    refHolder.visible = false; if (helper) helper.visible = false;
+    renderer.render(scene, camera);
+    scene.remove(h);
+  },
+  /** Datos de la piel: mallas, si comparten huesos, pesos que no suman 1 y huesos con peso que no anima ninguna animación. */
+  skinInfo: () => {
+    const meshes: THREE.SkinnedMesh[] = [];
+    rig.root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) meshes.push(o as THREE.SkinnedMesh); });
+    const driven = new Set(Object.values(baked).flatMap((c) => c.bones));
+    const named = new Map(Object.entries(rig.bones).map(([k, b]) => [b, k]));
+    return meshes.map((m) => {
+      const w = m.geometry.attributes.skinWeight, idx = m.geometry.attributes.skinIndex;
+      let bad = 0, min = 9, max = 0;
+      const used = new Map<string, number>();
+      for (let i = 0; i < w.count; i++) {
+        const sum = w.getX(i) + w.getY(i) + w.getZ(i) + w.getW(i);
+        if (Math.abs(sum - 1) > 0.01) bad++;
+        min = Math.min(min, sum); max = Math.max(max, sum);
+        for (const [c, wi] of [[0, w.getX(i)], [1, w.getY(i)], [2, w.getZ(i)], [3, w.getW(i)]] as const) {
+          if (wi < 0.05) continue;
+          const bi = [idx.getX(i), idx.getY(i), idx.getZ(i), idx.getW(i)][c];
+          const b = m.skeleton.bones[bi];
+          const nm = named.get(b) ?? `(otro) ${b?.name}`;
+          used.set(nm, (used.get(nm) ?? 0) + 1);
+        }
+      }
+      const notDriven = [...used.entries()].filter(([k]) => !driven.has(k)).map(([k, n]) => `${k}:${n}`);
+      return { name: m.name, verts: w.count, bones: m.skeleton.bones.length, badSums: bad, min: +min.toFixed(3), max: +max.toFixed(3), notDriven };
+    });
+  },
   baked: () => Object.fromEntries(CLIPS.map((n) => [n, baked[n].bones.length])),
   durations: () => Object.fromEntries(CLIPS.map((n) => [n, clipDuration(baked[n])])),
 };

@@ -121,7 +121,12 @@ export function retargetMixamo(src: THREE.Object3D, clip: THREE.AnimationClip, r
   const align = new Map<string, THREE.Quaternion>();
   for (const [m, r, mc, rc] of list) {
     let a: THREE.Quaternion;
-    if (mc && rc && sb[mc] && rig.bones[rc]) {
+    // pies y puntas: sin ajuste propio (heredan el de la pierna). Los dos esqueletos están de pie con los pies planos en reposo, pero el
+    // tobillo→punta de Mixamo baja más inclinado que el del comando: alinearlos inclinaba el pie y doblaba la punta hacia arriba (Víctor).
+    if (/(Foot|ToeBase)$/.test(m)) {
+      const parent = list.find(([, rr]) => rig.bones[r].parent === rig.bones[rr]);
+      a = parent ? align.get(parent[1])!.clone() : new THREE.Quaternion();
+    } else if (mc && rc && sb[mc] && rig.bones[rc]) {
       const ds = srcRestP.get(mc)!.clone().sub(srcRestP.get(m)!).normalize();
       const dt = tp(rig.bones[rc]).sub(tp(rig.bones[r])).normalize();
       a = new THREE.Quaternion().setFromUnitVectors(dt, ds);
@@ -177,7 +182,8 @@ const round = (v: number) => Math.round(v * 1e4) / 1e4;
 
 // ---------- En el juego ----------
 /** Animaciones que descarga el juego al cargar (public/animations/<nombre>.json). */
-export const ANIM_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle'];
+/** Rifle_Idle_2: reposo de los personajes en la pantalla EQUIPO; con Rifle_Idle_3 e Idle_Crouching_Aiming, los tres refuerzos (Víctor). */
+export const ANIM_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming'];
 const clips = new Map<string, BakedClip>();
 const clipKey = (n: string, kind: TrooperModel) => (kind === 'commando' ? n : `${kind}/${n}`);
 

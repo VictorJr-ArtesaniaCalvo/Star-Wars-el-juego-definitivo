@@ -9,8 +9,8 @@ import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 // ============================================================================
 //  MENÚ «EQUIPO» (desde la pantalla principal; nunca en la pausa)
 // ============================================================================
-// Cuatro apartados: ARMAS, ARROJADIZOS, PERSONAJE y COMPAÑEROS. En cada uno se ve el modelo 3D de cada opción girando despacio sobre un
-// fondo negro con un círculo de luz en el suelo; se pasa de una a otra con las flechas ‹ › o deslizando el dedo deprisa, y se gira el
+// Menú fijo a la izquierda con cuatro apartados: PERSONAJE (el que se abre al entrar), ARMAS, ARROJADIZOS y REFUERZOS (los compañeros).
+// En el centro se ve el modelo 3D de cada opción girando despacio sobre un fondo negro con un círculo de luz en el suelo; se pasa de una a otra con las flechas ‹ › o deslizando el dedo deprisa, y se gira el
 // modelo arrastrando despacio. Las que aún no existen salen como silueta negra con un candado y «PRÓXIMAMENTE».
 // De momento solo cambia algo de verdad el PERSONAJE (mi clon en las cinemáticas; en primera persona, en la fase 2). La elección se
 // guarda en los ajustes. Todo se dibuja con el mismo dibujador del juego (no se crea otro: ahorra memoria).
@@ -18,7 +18,9 @@ import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 
 export type EquipCat = 'armas' | 'arrojadizos' | 'personaje' | 'companeros';
 
-const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJADIZOS', personaje: 'PERSONAJE', companeros: 'COMPAÑEROS' };
+const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJADIZOS', personaje: 'PERSONAJE', companeros: 'REFUERZOS' };
+/** Animación de reposo de los personajes en esta pantalla (Mixamo, de Víctor). */
+const MENU_IDLE = 'Rifle_Idle_2';
 
 /** Barras del arma (0..1). De momento, solo para ver: se ajustarán con el sistema de mejoras. */
 export const WEAPON_STATS = {
@@ -35,7 +37,7 @@ interface Item {
   id?: TrooperModel;
   stats?: typeof WEAPON_STATS;
   /** Clones animados (reposo de Mixamo), con un desfase para que no se muevan igual. */
-  rigs?: Array<{ m: CommandoModel; phase: number }>;
+  rigs?: Array<{ m: CommandoModel; phase: number; clip?: string }>;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -62,11 +64,10 @@ function radial(stops: Array<[number, string]>) {
 
 export class EquipMenu {
   /** ¿Se está viendo un apartado (con modelos 3D)? Entonces el juego dibuja esta escena en vez de la partida. */
-  get rendering() { return !this.view.hidden && !this.screen.hidden; }
+  get rendering() { return !this.screen.hidden; }
 
   private screen = $('equipScreen');
-  private home = $('equipHome');
-  private view = $('equipView');
+  private center = $('equipCenter');
   private stage = $('equipStage');
   private lock = $('equipLock');
   private nameEl = $('equipName');
@@ -86,7 +87,7 @@ export class EquipMenu {
   private spinPause = 0; // tras girarlo con el dedo, espera un poco antes de volver a girar solo
   private t = 0;
   private slide = 0; // entrada de la opción nueva (de −1/1 a 0)
-  private frame = { dist: 4, y: 1, lift: 0 };
+  private frame = { tall: 2, w: 1, y: 1, lift: 0 };
 
   constructor(private settings: Settings, private onClose: () => void) {
     // luz: ambiente suave, una principal desde delante y arriba y otra por detrás (perfila las formas)
@@ -107,8 +108,7 @@ export class EquipMenu {
     this.scene.add(this.floor, this.glow, this.turn);
 
     $('btnEquipBack').addEventListener('click', () => this.close());
-    $('btnEquipViewBack').addEventListener('click', () => this.showHome());
-    document.querySelectorAll<HTMLButtonElement>('#equipHome [data-cat]').forEach((b) => b.addEventListener('click', () => this.openCat(b.dataset.cat as EquipCat)));
+    document.querySelectorAll<HTMLButtonElement>('#equipNav [data-cat]').forEach((b) => b.addEventListener('click', () => this.openCat(b.dataset.cat as EquipCat)));
     $('equipPrev').addEventListener('click', () => this.go(-1));
     $('equipNext').addEventListener('click', () => this.go(1));
     this.btn.addEventListener('click', () => this.equip());
@@ -116,7 +116,7 @@ export class EquipMenu {
       if (!this.rendering) return;
       if (e.key === 'ArrowLeft') this.go(-1);
       else if (e.key === 'ArrowRight') this.go(1);
-      else if (e.key === 'Escape') this.showHome();
+      else if (e.key === 'Escape') this.close();
     });
     // arrastrar despacio = girar el modelo; deslizar deprisa = pasar a la siguiente
     let down: { x: number; t: number; yaw: number } | null = null;
@@ -136,10 +136,10 @@ export class EquipMenu {
     this.stage.addEventListener('pointercancel', up);
   }
 
-  /** Abre el menú EQUIPO (las cuatro opciones). */
+  /** Abre el menú EQUIPO, siempre por PERSONAJE. */
   open() {
     this.screen.hidden = false;
-    this.showHome();
+    this.openCat('personaje');
   }
 
   close() {
@@ -148,21 +148,15 @@ export class EquipMenu {
     this.onClose();
   }
 
-  private showHome() {
-    this.clearItems();
-    this.view.hidden = true;
-    this.home.hidden = false;
-  }
-
   private openCat(cat: EquipCat) {
     this.cat = cat;
     this.clearItems();
     this.items = this.build(cat);
     this.index = cat === 'personaje' ? Math.max(0, this.items.findIndex((i) => i.id === this.equippedCharacter())) : 0;
     this.measure();
+    this.yaw = cat === 'companeros' ? 0 : 0.35; // los refuerzos empiezan tal cual el dibujo; el resto, algo girados
     $('equipTitle').textContent = TITLES[cat];
-    this.home.hidden = true;
-    this.view.hidden = false;
+    document.querySelectorAll<HTMLButtonElement>('#equipNav [data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat));
     this.show(0);
   }
 
@@ -204,6 +198,7 @@ export class EquipMenu {
         const m = new CommandoModel(1.85, kind, 'dc17m');
         const ref = getClip('Crouch_Rapid_Fire', kind);
         if (ref) m.calibrateGrip(ref, 0);
+        m.group.rotation.y = Math.PI; // de cara a la cámara
         if (locked) silhouette(m.group);
         return [{ m, phase }];
       };
@@ -217,21 +212,27 @@ export class EquipMenu {
       if (trooperReady('clone')) out.push(item('Clon de fase I', 'clone', false, 1.3, 'clone'));
       out.push(item('???', 'commando', true, 2.1), item('???', 'clone', true, 3.4));
     } else {
-      // escuadra de tres clones normales con el E-5 de antes, en cuña
+      // escuadra de tres clones normales con el E-5 de antes, colocados como en el dibujo de Víctor (vista desde arriba, la cámara abajo):
+      // uno detrás a la izquierda mirando a la izquierda, uno delante mirando a la cámara y uno a la derecha mirando adelante-derecha;
+      // cada uno con su animación. [x, z (+ = hacia la cámara), hacia dónde mira (x, z), animación]
+      const SQUAD: Array<[number, number, number, number, string]> = [
+        [-0.67, -0.41, -1, 0, 'Rifle_Idle_3'],
+        [-0.36, 0.9, -0.4, 1, 'Idle_Crouching_Aiming'],
+        [0.72, 0.27, 0.8, 1, 'Rifle_Idle_2'],
+      ];
       const squad = (locked: boolean, seed: number): Item => {
         const g = new THREE.Group();
         const rigs: NonNullable<Item['rigs']> = [];
         if (trooperReady('clone')) {
           const ref = getClip('Crouch_Rapid_Fire', 'clone');
-          const spots: Array<[number, number, number]> = [[0, 0, 0], [-0.95, -0.55, 0.25], [0.95, -0.55, -0.2]];
-          spots.forEach(([x, z, ry], i) => {
+          SQUAD.forEach(([x, z, dx, dz, clip], i) => {
             const m = new CommandoModel(1.85, 'clone', 'e5');
             if (ref) m.calibrateGrip(ref, 0);
             m.group.position.set(x, 0, z);
-            m.group.rotation.y = ry;
+            m.group.rotation.y = Math.atan2(-dx, -dz); // el modelo mira a −z
             if (locked) silhouette(m.group);
             g.add(m.group);
-            rigs.push({ m, phase: seed + i * 1.7 });
+            rigs.push({ m, phase: seed + i * 1.7, clip });
           });
         }
         return { name: locked ? '???' : 'Escuadra de clones', locked, obj: g, rigs };
@@ -264,9 +265,8 @@ export class EquipMenu {
     }
     const lift = small ? Math.max(h, w) * 0.42 : 0;
     const tall = small ? Math.max(h, w * 0.55) : h;
-    const fov = THREE.MathUtils.degToRad(this.camera.fov);
-    // un poco de aire por arriba para el candado y «PRÓXIMAMENTE»
-    this.frame = { dist: (tall * 2.05) / (2 * Math.tan(fov / 2)) + w * 0.35, y: small ? lift * 1.15 : h * 0.6, lift };
+    // un poco de aire por arriba para el candado y «PRÓXIMAMENTE» (la distancia se calcula al dibujar: depende del hueco del centro)
+    this.frame = { tall, w, y: small ? lift * 1.15 : h * 0.6, lift };
     const big = Math.max(h, w);
     this.floor.scale.setScalar(Math.max(w, small ? big : 1) * (small ? 0.75 : 0.85));
     this.glow.scale.setScalar(big * 3.2);
@@ -277,7 +277,7 @@ export class EquipMenu {
   private pose(it: Item, t: number) {
     if (!it.rigs) return;
     for (const r of it.rigs) {
-      const clip = getClip('Rifle_Idle', r.m.kind);
+      const clip = getClip(r.clip ?? MENU_IDLE, r.m.kind) ?? getClip('Rifle_Idle', r.m.kind);
       if (clip) r.m.animate(clip, t + r.phase, true);
     }
   }
@@ -334,14 +334,19 @@ export class EquipMenu {
     if (it) this.pose(it, this.t);
     const small = this.cat === 'armas' || this.cat === 'arrojadizos';
     this.turn.rotation.y = this.yaw;
-    this.turn.position.set(this.slide * this.frame.dist * 0.6, small ? this.frame.lift + Math.sin(this.t * 1.4) * this.frame.lift * 0.04 : 0, 0);
-    // cámara: un poco por encima, mirando al modelo; la imagen se corre a la izquierda (a la derecha va la columna con el nombre)
+    // hueco del centro (entre el menú de la izquierda y la columna de la derecha): el modelo se centra ahí y cabe a lo alto y a lo ancho
     const canvas = renderer.domElement;
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    const box = this.center.getBoundingClientRect();
+    const cw = Math.max(120, box.width - 100); // sin contar las flechas
+    const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    const dist = Math.max((this.frame.tall * 2.05) / (2 * tanV), (this.frame.w * 1.2) / (2 * tanV * (cw / h))) + this.frame.w * 0.35;
+    this.turn.position.set(this.slide * dist * 0.6, small ? this.frame.lift + Math.sin(this.t * 1.4) * this.frame.lift * 0.04 : 0, 0);
+    // cámara: un poco por encima, mirando al modelo; la imagen se corre al centro del hueco
     this.camera.aspect = w / h;
-    this.camera.position.set(0, this.frame.y + this.frame.dist * 0.16, this.frame.dist);
+    this.camera.position.set(0, this.frame.y + dist * 0.16, dist);
     this.camera.lookAt(0, this.frame.y, 0);
-    this.camera.setViewOffset(w, h, w * 0.13, 0, w, h);
+    this.camera.setViewOffset(w, h, w / 2 - (box.left + box.width / 2), 0, w, h);
     this.camera.updateProjectionMatrix();
     renderer.setRenderTarget(null);
     renderer.render(this.scene, this.camera);

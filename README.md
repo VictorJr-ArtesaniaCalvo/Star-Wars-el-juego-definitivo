@@ -22,7 +22,7 @@ Proyecto personal y experimental.
 
 ## Equipo
 
-En la pantalla principal, **EQUIPO** abre las armas, los arrojadizos, el personaje y los compañeros. Cada opción se ve en 3D girando (se gira con el dedo y se pasa a la siguiente deslizando o con las flechas). Lo que aún no está sale en silueta con un candado y «PRÓXIMAMENTE». De momento se puede elegir el personaje (clon comando o clon de fase I), que sale en las cinemáticas; la elección se guarda.
+En la pantalla principal, **EQUIPO** abre un menú a la izquierda con el personaje (sale primero), las armas, los arrojadizos y los refuerzos (compañeros). Cada opción se ve en 3D girando (se gira con el dedo y se pasa a la siguiente deslizando o con las flechas). Lo que aún no está sale en silueta con un candado y «PRÓXIMAMENTE». De momento se puede elegir el personaje (clon comando o clon de fase I), que sale en las cinemáticas; la elección se guarda.
 
 ## Cinemática inicial
 
