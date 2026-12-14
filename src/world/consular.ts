@@ -346,7 +346,7 @@ function buildFurrowDebris(b: Builder) {
 
 // ---------- Humo, fuego, chispas y polvo ----------
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-const FX_SCALE: Record<Quality, number> = { low: 0.5, medium: 0.75, high: 1, ultra: 1 };
+const FX_SCALE: Record<Quality, number> = { low: 0.5, medium: 0.75, high: 1 };
 
 export class CruiserFx {
   private smoke: SoftPoints;

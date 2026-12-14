@@ -7,7 +7,7 @@ import * as THREE from 'three';
 //
 // Cómo llegan los datos al sombreado: el juego usa un objeto `DesertFog` que Three.js trata como su niebla «exponencial» (así se
 // enciende el camino nuevo del sombreado), y en su único número (`density`) van empaquetadas la distancia lejana (parte entera)
-// y la cercana (decimales × 1000). En calidad Ultra se usa la niebla lineal de siempre (THREE.Fog) y todo queda como estaba.
+// y la cercana (decimales × 1000).
 
 /** Capa de polvo a ras de suelo: densidad junto al suelo (por metro), altura a la que se reduce a un tercio (m) y altura del suelo. */
 export const GROUND_DUST = { density: 0.0075, height: 7, groundY: 0 };
@@ -85,5 +85,5 @@ export class DesertFog {
   toJSON() { return { type: 'DesertFog', name: this.name, color: this.color.getHex(), near: this.near, far: this.far }; }
 }
 
-/** Niebla de la escena (la del desierto o, en Ultra, la lineal de siempre). */
+/** Niebla de la escena . */
 export type SceneFog = DesertFog | THREE.Fog;

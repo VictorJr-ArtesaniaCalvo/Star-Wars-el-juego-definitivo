@@ -10,10 +10,6 @@ import { loadLaat } from '../world/laat';
 import { loadCapitalShips } from '../world/skyLife';
 import { loadConsular } from '../world/consular';
 import { EnemyManager } from '../enemies/EnemyManager';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { AudioEngine } from '../audio/AudioEngine';
 import { InputManager } from '../input/InputManager';
 import { EYE_CROUCH, EYE_STAND, PlayerController } from '../player/PlayerController';
@@ -165,7 +161,6 @@ export class Game {
   private droidVoiceTuner = new DroidVoiceTuner({
     test: (dist) => { this.audio.resume(); const c = this.camera.position; this.droidVoices.test(dist, { x: c.x, y: c.y, z: c.z, yaw: this.yaw }); },
   });
-  private composer: EffectComposer | null = null;
   private prevLocked = false;
   private grenadeSys!: GrenadeSystem;
   private grenadeCd = 0;
@@ -198,7 +193,7 @@ export class Game {
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // bordes suaves en las sombras (Alta y Ultra)
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // bordes suaves en las sombras (Alta; esta versión de Three.js ya usaba esta aunque se pidiera la «Soft»)
     initKtx2(this.renderer, import.meta.env.BASE_URL); // texturas comprimidas (antes de cargar nada)
     setChosenTrooper(this.settings.data.character === 'clone' ? 'clone' : 'commando'); // mi personaje (EQUIPO › PERSONAJE)
     // En el iPhone, si falta memoria gráfica, Safari puede vaciar la memoria del dibujo («contexto perdido»). Mientras tanto la
@@ -351,20 +346,6 @@ export class Game {
     this.audio.setVolume(this.settings.data.volume);
     this.audio.setSfxVolume(this.settings.data.sfxVolume);
     this.audio.setMusicVolume(this.settings.data.musicVolume);
-    // Ultra: se dibuja con resplandor (bloom) en las luces fuertes
-    if (q.bloom && !this.composer) {
-      const w = window.innerWidth, h = window.innerHeight;
-      const c = new EffectComposer(this.renderer);
-      c.addPass(new RenderPass(this.scene, this.camera));
-      c.addPass(new UnrealBloomPass(new THREE.Vector2(w, h), 0.55, 0.6, 0.86));
-      c.addPass(new OutputPass());
-      this.composer = c;
-    } else if (!q.bloom && this.composer) {
-      this.composer.dispose();
-      this.composer = null;
-    }
-    this.composer?.setPixelRatio(this.renderer.getPixelRatio());
-    this.composer?.setSize(window.innerWidth, window.innerHeight);
     this.hud?.setFpsVisible(this.settings.data.showFps);
     this.enemies?.setSquadDebug(this.settings.data.showSquadGuides); // marcador del guía de cada pelotón (modo pruebas)
     this.dirty = true;
@@ -373,7 +354,6 @@ export class Game {
   private resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
-    this.composer?.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.dirty = true;
@@ -1115,7 +1095,7 @@ export class Game {
 
   /** Dibuja el escenario y, encima, la capa de los brazos y el arma (que así nunca atraviesan paredes ni rocas). */
   private renderFrame() {
-    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
     if (this.mode === 'playing' || this.mode === 'paused') {
       this.viewModel.syncCamera(this.camera);
       const r = this.renderer;

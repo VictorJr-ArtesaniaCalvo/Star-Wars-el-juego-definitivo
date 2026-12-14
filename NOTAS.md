@@ -21,7 +21,7 @@ src/
   main.ts             Arranque, registro del service worker (busca actualizaciones cada minuto).
   style.css           Estilos del menú, HUD, botones táctiles, viñeta y contraste de pantalla.
   core/Game.ts        Bucle principal, escena, renderer, física, estados (menú/jugando/pausa), funciones debug* para pruebas.
-  core/Settings.ts    Ajustes guardados en el dispositivo y tabla QUALITY (baja/media/alta/ultra).
+  core/Settings.ts    Ajustes guardados en el dispositivo y tabla QUALITY (baja/media/alta; Ultra quitada el 2026-12-14).
   core/gltf.ts        Cargador de modelos .glb (imágenes normales, no ImageBitmap; `loadGlb` prueba antes el .ktx2.glb) y `releaseModel`.
   core/ktx2.ts        Texturas comprimidas KTX2: `loadTexture` (prueba el .ktx2 y si no, el JPG/PNG), copia soltada tras subirla y
                       recargada si Safari vacía la memoria del dibujo (`restoreFreedTextures`).
@@ -97,7 +97,7 @@ Materiales: casi todo es `MeshLambertMaterial` modificado con `onBeforeCompile` 
 - **Altura de los droides** (`src/enemies/sizes.ts`, pedida por Víctor): B1 1,93 m, B2 1,93 m (antes 2,35), droideka 1,83 m desplegado (antes 1,74; en bola 1,24). El modelo se escala y con él el cuerpo sólido, el punto al que se apunta (`KINDS` en `Droid.ts`) y de dónde salen sus disparos (`SIZE_CHANGE` en `WaveManager.ts`); también los B1 de la cinemática.
 - **Viento** al 36 % del volumen original (dos veces al 60 %) (`WIND_VOLUME` en `AudioEngine.ts` y el viento de la cinemática en `CineSounds.ts`).
 - **Polvo y viento del desierto** (pedido por Víctor; cañón y arena; viento del oeste al este, +x):
-  - **Niebla base** (`src/world/desertFog.ts`): la de distancia + capa de polvo a ras de suelo que se aclara al subir (`GROUND_DUST`), sin ruido (no da grano). Se cambian las piezas de sombreado de la niebla de Three.js (sirve para todos los materiales sin tocarlos): el juego usa `DesertFog`, que Three trata como niebla «exponencial» y lleva empaquetados lejos (parte entera) y cerca (decimales × 1000) en `density`; `near`/`far` se usan como en THREE.Fog (la cinemática los cambia igual). En las ráfagas tapa un poco más (`GUST_FOG`). **Ultra usa la niebla lineal de antes** (THREE.Fog) y no lleva nada nuevo: Víctor pidió no tocarla por ahora.
+  - **Niebla base** (`src/world/desertFog.ts`): la de distancia + capa de polvo a ras de suelo que se aclara al subir (`GROUND_DUST`), sin ruido (no da grano). Se cambian las piezas de sombreado de la niebla de Three.js (sirve para todos los materiales sin tocarlos): el juego usa `DesertFog`, que Three trata como niebla «exponencial» y lleva empaquetados lejos (parte entera) y cerca (decimales × 1000) en `density`; `near`/`far` se usan como en THREE.Fog (la cinemática los cambia igual). En las ráfagas tapa un poco más (`GUST_FOG`).(La calidad Ultra, que usaba la niebla lineal de antes, se quitó del todo el 2026-12-14.) Víctor pidió no tocarla por ahora.
   - **Resto** (`src/world/desertAir.ts`, clase `DesertAir`, vive en `World` y sigue en la arena): láminas de polvo (sprites grandes de cara a la cámara, textura generada con bordes totalmente difuminados, sin niebla, lejos del suelo y de las paredes), ráfagas al azar cada 10–20 s (arena 20–35 s, fuerza 0,45) con estelas de arena (todas en **una sola pieza**: franja tumbada + velo bajo que se apaga hacia arriba; la textura corre con el viento), bocanadas de polvo (atlas de Kenney, `SoftPoints`), remolinos a lo lejos (cañón), motas cerca de la cámara y, en la arena, haces de luz (cilindros con brillo según el ángulo: sin bordes) con motas dentro. Cantidad por calidad en `LEVELS`; parámetros de cada zona en `ZONES`. Coste medido en plena ráfaga: Alta +8 dibujos, Media +6, Baja +2, Ultra 0.
   - **Sonido**: el viento de fondo sube con cada ráfaga (`World.gust` → `setWindLevel`) y suena un golpe de viento generado (`gust` en `Synth.ts`, `AudioEngine.windGust`) desde el oeste. El ciclo fijo de 43 s de `atmosphere.ts` se quitó.
 - **Pantalla principal y menús** (`index.html` #menu, `src/ui/Menu.ts`): #menu.main = pantalla principal con `public/menu-fondo.jpg`; #mainPanel (JUGAR, EQUIPO, AJUSTES, AGRADECIMIENTOS; ABANDONAR solo en pausa) y #settingsPanel (ajustes y ayuda de controles, «‹ VOLVER»). JUGAR desde la pantalla principal pone siempre la cinemática (`startRun(true)`); reintentar no. Ya no hay botón «VER CINEMÁTICA INICIAL» (las tomas siguen en el modo de pruebas).
@@ -163,9 +163,9 @@ Materiales: casi todo es `MeshLambertMaterial` modificado con `onBeforeCompile` 
 
 ## 6. Decisiones importantes
 
-**Calidad gráfica (Baja/Media/Alta/Ultra)**
+**Calidad gráfica (Baja/Media/Alta)** — Ultra (resolución ×3 y resplandor) se quitó del todo el 2026-12-14 (Víctor): unos 100 MB más de memoria gráfica en el iPhone; los ajustes guardados con «ultra» pasan a Alta (`Settings`).
 - **Baja** debe quedar lo más parecida posible al juego original: pared recta, sin lajas 3D, sin bloques de pared, sin brillo metálico, sin luces ni disparos de la nave núcleo (la forma sí se dibuja), menos humo del crucero y sin sus chispas. Pero sí recibe cosas casi gratis (luz de relleno, sombras de contacto, escudo, polvo).
-- **Media y Alta** llevan los mismos bloques de pared (la cantidad de Media gustó más). **Alta** añade sombras reales cerca del jugador y más lajas (1.400 frente a 560). **Ultra** añade resplandor (bloom) y resolución máxima.
+- **Media y Alta** llevan los mismos bloques de pared (la cantidad de Media gustó más). **Alta** añade sombras reales cerca del jugador y más lajas (1.400 frente a 560).
 - Cambiar entre Baja y las demás recarga el juego.
 - Viñeta y ajuste de contraste: siempre activos, sin depender de la calidad.
 

@@ -1,5 +1,5 @@
 // Ajustes del jugador. Se guardan en el propio dispositivo.
-export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+export type Quality = 'low' | 'medium' | 'high'; // (Ultra se quitó del todo: pedía demasiada memoria al iPhone; Víctor, 2026-12-14)
 
 export interface SettingsData {
   sensitivity: number;
@@ -43,6 +43,8 @@ export class Settings {
     try {
       const raw = localStorage.getItem(KEY);
       if (raw) this.data = { ...DEFAULTS, ...JSON.parse(raw) };
+      // quien tenía elegida una calidad que ya no existe (Ultra) pasa a Alta
+      if (!['low', 'medium', 'high'].includes(this.data.quality)) this.data.quality = 'high';
     } catch {
       /* sin almacenamiento disponible: se usan los valores por defecto */
     }
@@ -65,9 +67,7 @@ export class Settings {
 
 // Qué significa cada nivel de calidad.
 export const QUALITY = {
-  low: { pixelRatio: 1, shadows: false, shadowSize: 1024, viewDistance: 115, bloom: false },
-  medium: { pixelRatio: 1.5, shadows: false, shadowSize: 1024, viewDistance: 150, bloom: false },
-  high: { pixelRatio: 2, shadows: true, shadowSize: 1024, viewDistance: 190, bloom: false },
-  // Ultra: sombras más nítidas, resplandor en las luces fuertes (bloom) y la máxima resolución. Pesa bastante: se puede quitar.
-  ultra: { pixelRatio: 3, shadows: true, shadowSize: 2048, viewDistance: 230, bloom: true },
+  low: { pixelRatio: 1, shadows: false, shadowSize: 1024, viewDistance: 115 },
+  medium: { pixelRatio: 1.5, shadows: false, shadowSize: 1024, viewDistance: 150 },
+  high: { pixelRatio: 2, shadows: true, shadowSize: 1024, viewDistance: 190 },
 } as const;

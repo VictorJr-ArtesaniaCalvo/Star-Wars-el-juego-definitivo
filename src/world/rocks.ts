@@ -147,7 +147,7 @@ function layeredWall(w: number, h: number, seed: number) {
   let y = 0, rx = w * 0.5, ox = 0;
   for (let i = 0; i < layers; i++) {
     const t = (h / layers) * (0.9 + rnd() * 0.3);
-    const g = slabGeometry(rnd, rx, rx * (0.28 + rnd() * 0.12), t).toNonIndexed();
+    const g = slabGeometry(rnd, rx, rx * (0.28 + rnd() * 0.12), t); // (ya viene sin índices)
     const oz = (rnd() - 0.5) * 0.25;
     g.translate(ox, y, oz);
     // una capa nunca asoma por fuera de la de debajo (si no, desde arriba se ve una punta que sobresale)

@@ -16,17 +16,16 @@ import { ARENA_SUN, ovalDist } from './arena/layout';
 //  · Motas de polvo flotando cerca de la cámara (pocas).
 //  · Arena: haces de luz con polvo brillando dentro.
 // El viento sopla del oeste hacia el este (+x). Pocas piezas grandes (las transparencias superpuestas pesan en el iPhone).
-// Cantidad según la calidad: en baja solo la niebla base y alguna estela; en Ultra no hay nada de esto (queda como estaba).
+// Cantidad según la calidad: en baja solo la niebla base y alguna estela.
 
 /** Dirección del viento: del oeste hacia el este. */
 export const WIND = new THREE.Vector3(1, 0, 0);
 
 interface Level { sheets: number; motes: number; streaks: number; puffs: boolean; devils: boolean; shafts: number }
-const LEVELS: Record<Quality, Level | null> = {
+const LEVELS: Record<Quality, Level> = {
   low: { sheets: 0, motes: 0, streaks: 2, puffs: false, devils: false, shafts: 0 },
   medium: { sheets: 3, motes: 25, streaks: 4, puffs: true, devils: true, shafts: 2 },
   high: { sheets: 5, motes: 40, streaks: 6, puffs: true, devils: true, shafts: 3 },
-  ultra: null, // Ultra se queda como estaba (pedido por Víctor)
 };
 
 /** Cómo es el aire en cada zona. */
@@ -134,7 +133,7 @@ const STREAK_VERTS = STREAK_COLS * 4;
 export class DesertAir {
   /** Fuerza de la ráfaga actual (0 = calma; 1 = la más fuerte del cañón). */
   gust = 0;
-  private level: Level | null = LEVELS.high;
+  private level: Level = LEVELS.high;
   private zone: ZoneName = currentZone();
   private focus = new THREE.Vector3();
   private t = 0;
@@ -161,7 +160,7 @@ export class DesertAir {
   private shaftMotes: THREE.Points | null = null;
   private puffAcc = 0;
 
-  constructor(private scene: THREE.Scene, private fogs: { desert: DesertFog; linear: THREE.Fog }) {
+  constructor(private scene: THREE.Scene, private fogs: { desert: DesertFog }) {
     // láminas (como mucho 5)
     for (let i = 0; i < 5; i++) {
       // sin niebla: ya son del color del aire polvoriento (con niebla se perdían del todo a lo lejos)
@@ -221,10 +220,10 @@ export class DesertAir {
     this.applyZone();
   }
 
-  /** Calidad gráfica: cuánto se dibuja; en Ultra, nada de esto y la niebla lineal de antes. */
+  /** Calidad gráfica: cuánto se dibuja. */
   setQuality(q: Quality, viewDistance: number) {
     this.level = LEVELS[q];
-    const fog = this.level ? this.fogs.desert : this.fogs.linear;
+    const fog = this.fogs.desert;
     const prev = this.scene.fog as unknown as { near: number; far: number } | null;
     if (prev) { fog.near = prev.near; }
     fog.far = viewDistance;

@@ -36,6 +36,8 @@ export class ShipSounds {
   private last = new Map<string, string>();
   private engine: { input: BiquadFilterNode; gain: GainNode; panner: PannerNode; cur: { src: AudioBufferSourceNode; g: GainNode } | null; next: number } | null = null;
   private shotBus: GainNode | null = null;
+  /** Entrada del eco compartido de los disparos (uno solo para todos: antes cada disparo montaba el suyo y no se soltaba). */
+  private echoIn: GainNode | null = null;
   private lastShot = new Map<ShipName, { t: number; n: number; burstUntil: number }>();
   private arena = false;
   private nextArenaShot = 0;
@@ -54,6 +56,14 @@ export class ShipSounds {
       }));
       this.shotBus = ctx.createGain();
       this.shotBus.connect(Howler.masterGain);
+      // eco por la distancia, compartido por todos los disparos: dos repeticiones suaves y cada vez más apagadas
+      // (se monta una sola vez; cada disparo solo le manda su sonido ya colocado en su dirección)
+      this.echoIn = ctx.createGain();
+      const delay = ctx.createDelay(1); delay.delayTime.value = 0.34;
+      const fb = ctx.createGain(); fb.gain.value = 0.32;
+      const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 1200;
+      const wet = ctx.createGain(); wet.gain.value = 0.45;
+      this.echoIn.connect(delay); delay.connect(dlp).connect(fb).connect(delay); dlp.connect(wet).connect(this.shotBus);
       this.ready = true;
     } catch (e) {
       console.warn('No se pudieron cargar los sonidos de las naves; quedan los cañonazos de antes.', e);
@@ -163,19 +173,13 @@ export class ShipSounds {
     src.playbackRate.value = rnd(0.94, 1.06);
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = arena ? 700 : 2200; lp.Q.value = 0.6; // apagado
     const vol = ctx.createGain(); vol.gain.value = SHIP_SOUND.disparos * (arena ? SHIP_SOUND.arena : 1);
-    // eco por la distancia: dos repeticiones suaves y cada vez más apagadas
-    const delay = ctx.createDelay(1); delay.delayTime.value = rnd(0.28, 0.4);
-    const fb = ctx.createGain(); fb.gain.value = 0.32;
-    const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 1200;
-    const wet = ctx.createGain(); wet.gain.value = 0.45;
     const pan = this.panner(x, y, z);
-    src.connect(lp).connect(vol);
-    vol.connect(pan);
-    vol.connect(delay); delay.connect(dlp).connect(fb).connect(delay); dlp.connect(wet).connect(pan);
+    src.connect(lp).connect(vol).connect(pan);
     pan.connect(this.shotBus!);
+    pan.connect(this.echoIn!); // su eco (compartido)
     src.start(t);
-    // al acabar (con su eco) se suelta todo
-    setTimeout(() => { try { pan.disconnect(); } catch { /* nada */ } }, (buf.duration + 2.5) * 1000);
+    // al acabar se desmonta todo lo de este disparo (su eco sigue sonando en el eco compartido)
+    src.onended = () => { for (const n of [src, lp, vol, pan]) { try { n.disconnect(); } catch { /* nada */ } } };
   }
 
   // ---------- Arena: batalla lejana que no se ve ----------

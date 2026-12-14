@@ -68,7 +68,7 @@ export function buildSky(scene: THREE.Scene) {
   sky.frustumCulled = false;
   scene.add(sky);
 
-  // niebla del desierto: la de distancia de siempre + polvo a ras de suelo (ver desertFog.ts). En Ultra, World.setQuality pone la lineal de antes.
+  // niebla del desierto: la de distancia de siempre + polvo a ras de suelo (ver desertFog.ts).
   scene.fog = new DesertFog(FOG_COLOR, 26, 150) as unknown as THREE.FogExp2;
 
   // luz ambiente fría y apagada (marrón violáceo): es el color de las sombras; el sol, amarillo pálido e intenso, pone el calor

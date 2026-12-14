@@ -53,7 +53,7 @@ const PENDING = 3; // lo que aguarda su turno una situación que llegó mientras
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 interface Watch { active: boolean; moving: boolean; sees: boolean; everSeen: boolean; lostAt: number; searched: boolean; nextSee: number }
-interface Speaking { droid: Droid | null; src: AudioBufferSourceNode; osc: OscillatorNode; panner: PannerNode; fade: GainNode; end: number; x: number; y: number; z: number }
+interface Speaking { droid: Droid | null; src: AudioBufferSourceNode; osc: OscillatorNode | null; panner: PannerNode; fade: GainNode; end: number; x: number; y: number; z: number }
 
 export class DroidVoices {
   private ctx: AudioContext | null = null;
@@ -138,22 +138,28 @@ export class DroidVoices {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.playbackRate.value = V.tono * rnd(0.97, 1.03);
-    // filtro robótico
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180 + 260 * I;
-    const metal = ctx.createBiquadFilter(); metal.type = 'peaking'; metal.frequency.value = 2300; metal.Q.value = 1.6; metal.gain.value = 10 * I;
-    const ring = ctx.createGain(); ring.gain.value = 1 - 0.4 * I; // modulación en anillo: la voz «vibra» como un altavoz de máquina
-    const osc = ctx.createOscillator(); osc.frequency.value = 62; const oscAmt = ctx.createGain(); oscAmt.gain.value = 0.4 * I;
-    osc.connect(oscAmt).connect(ring.gain);
-    const comb = ctx.createDelay(0.05); comb.delayTime.value = 0.0045; // eco muy corto: suena a lata
-    const fb = ctx.createGain(); fb.gain.value = 0.42 * I;
-    const wet = ctx.createGain(); wet.gain.value = 0.55 * I;
-    const mix = ctx.createGain();
+    const nodes: AudioNode[] = [src]; // todo lo de esta frase: se desmonta al acabar (si no, se quedaba en la memoria del sonido)
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7000;
     const vol = ctx.createGain(); vol.gain.value = V.volumen;
-    src.connect(hp).connect(metal).connect(ring);
-    ring.connect(mix);
-    ring.connect(comb); comb.connect(fb).connect(comb); comb.connect(wet).connect(mix);
-    mix.connect(lp).connect(vol);
+    let osc: OscillatorNode | null = null;
+    if (I > 0) {
+      // filtro robótico (solo si está subido en el panel; Víctor lo tiene a 0: voz limpia)
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180 + 260 * I;
+      const metal = ctx.createBiquadFilter(); metal.type = 'peaking'; metal.frequency.value = 2300; metal.Q.value = 1.6; metal.gain.value = 10 * I;
+      const ring = ctx.createGain(); ring.gain.value = 1 - 0.4 * I; // modulación en anillo: la voz «vibra» como un altavoz de máquina
+      osc = ctx.createOscillator(); osc.frequency.value = 62; const oscAmt = ctx.createGain(); oscAmt.gain.value = 0.4 * I;
+      osc.connect(oscAmt).connect(ring.gain);
+      const comb = ctx.createDelay(0.05); comb.delayTime.value = 0.0045; // eco muy corto: suena a lata
+      const fb = ctx.createGain(); fb.gain.value = 0.42 * I;
+      const wet = ctx.createGain(); wet.gain.value = 0.55 * I;
+      const mix = ctx.createGain();
+      src.connect(hp).connect(metal).connect(ring);
+      ring.connect(mix);
+      ring.connect(comb); comb.connect(fb).connect(comb); comb.connect(wet).connect(mix);
+      mix.connect(lp);
+      nodes.push(hp, metal, ring, osc, oscAmt, comb, fb, wet, mix);
+    } else src.connect(lp);
+    lp.connect(vol);
     // sale del droide: con dirección y más baja cuanto más lejos
     const panner = ctx.createPanner();
     panner.panningModel = 'HRTF';
@@ -164,12 +170,16 @@ export class DroidVoices {
     panner.positionX.value = x; panner.positionY.value = y; panner.positionZ.value = z;
     const fade = ctx.createGain();
     vol.connect(panner).connect(fade).connect(Howler.masterGain);
+    nodes.push(lp, vol, panner, fade);
     src.start(t);
-    osc.start(t);
     const len = buf.duration / src.playbackRate.value;
-    osc.stop(t + len + 0.2);
+    if (osc) { osc.start(t); osc.stop(t + len + 0.2); }
     this.speaking = { droid, src, osc, panner, fade, end: this.now + len + 0.1, x, y, z };
-    src.onended = () => { if (this.speaking?.src === src) this.finish(); };
+    src.onended = () => {
+      if (this.speaking?.src === src) this.finish();
+      try { osc?.stop(); } catch { /* ya parado */ }
+      for (const n of nodes) { try { n.disconnect(); } catch { /* nada */ } }
+    };
     this.played[name] = (this.played[name] ?? 0) + 1;
   }
 
@@ -187,7 +197,7 @@ export class DroidVoices {
     s.fade.gain.cancelScheduledValues(t);
     s.fade.gain.setValueAtTime(s.fade.gain.value, t);
     s.fade.gain.linearRampToValueAtTime(0, t + CUT_FADE);
-    try { s.src.stop(t + CUT_FADE + 0.01); s.osc.stop(t + CUT_FADE + 0.01); } catch { /* ya parado */ }
+    try { s.src.stop(t + CUT_FADE + 0.01); s.osc?.stop(t + CUT_FADE + 0.01); } catch { /* ya parado */ }
     if (quiet) this.speaking = null; else this.finish();
   }
 

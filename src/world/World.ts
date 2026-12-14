@@ -88,7 +88,7 @@ export class World {
     physics.forEachRigidBody((b) => { if (!bodiesBefore.has(b.handle)) this.canyonBodies.push(b.handle); });
     // polvo y viento del desierto: después de apuntar lo del cañón, porque sigue en la arena
     const desert = scene.fog as unknown as DesertFog;
-    this.air = new DesertAir(scene, { desert, linear: new THREE.Fog(desert.color, desert.near, desert.far) });
+    this.air = new DesertAir(scene, { desert });
   }
 
   /**
@@ -139,7 +139,7 @@ export class World {
       this.sun.shadow.map?.dispose();
       (this.sun.shadow as unknown as { map: unknown }).map = null;
     }
-    this.air.setQuality(q, cfg.viewDistance); // niebla (la del desierto o, en Ultra, la de antes), polvo y ráfagas
+    this.air.setQuality(q, cfg.viewDistance); // niebla del desierto, polvo y ráfagas
     if (this.canyon) {
       this.crashFx?.setQuality(q);
       this.scatter.setQuality(q);

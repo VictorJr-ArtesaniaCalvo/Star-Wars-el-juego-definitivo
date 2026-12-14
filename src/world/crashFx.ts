@@ -188,7 +188,7 @@ export class SoftPoints {
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Cuánto de cada efecto se dibuja según la calidad gráfica (1 = todo). */
-const FX_SCALE: Record<Quality, number> = { low: 0.45, medium: 0.75, high: 1, ultra: 1 };
+const FX_SCALE: Record<Quality, number> = { low: 0.45, medium: 0.75, high: 1 };
 
 export class CrashFx {
   private smoke: SoftPoints;
