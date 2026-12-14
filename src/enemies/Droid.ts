@@ -67,6 +67,7 @@ export class Droid {
     public state: EnemyState,
   ) {
     this.kind = state.kind;
+    this.brain.self = this;
     const k = KINDS[this.kind];
     this.height = k.height;
     if (this.kind === 'b1') {
@@ -146,7 +147,8 @@ export class Droid {
     this.body.setTranslation({ x: s.x, y: s.y + this.height / 2 + LIFT, z: s.z }, true);
   }
 
-  activate(x: number, z: number, params: BrainParams, ctx: BrainContext) {
+  /** `quiet`: sin el sonido de «cargar el arma» (en un pelotón solo suenan unos pocos); `inSquad`: va en un pelotón. */
+  activate(x: number, z: number, params: BrainParams, ctx: BrainContext, quiet = false, inSquad = false) {
     const s = this.state;
     const k = KINDS[this.kind];
     s.x = x; s.z = z; s.y = groundHeight(x, z);
@@ -169,7 +171,7 @@ export class Droid {
       this.brain.yaw = want;
       s.yaw = want;
       ctx.effects.smokePuff(x, s.y + 0.4, z);
-      ctx.appear?.('b1', x, s.y + 1, z); // suena el «cargar el arma» al empezar a desplegarse
+      if (!quiet) ctx.appear?.('b1', x, s.y + 1, z); // suena el «cargar el arma» al empezar a desplegarse
     }
     s.alive = true;
     s.active = true;
@@ -181,7 +183,7 @@ export class Droid {
     this.blob.visible = true;
     this.collider.setEnabled(true);
     this.syncBody();
-    this.brain.reset(x, z, params, ctx);
+    this.brain.reset(x, z, params, ctx, inSquad);
     this.group.position.set(s.x, s.y, s.z);
     this.blob.position.set(s.x, s.y + 0.06, s.z);
   }
@@ -288,6 +290,12 @@ export class Droid {
       s.y = groundHeight(s.x, s.z);
       this.syncBody();
       this.t += dt * (Math.hypot(m.x, m.z) / Math.max(dt, 1e-4)) * 2.2;
+      // en pelotón: el paso se va igualando al del pelotón (marchan sincronizados)
+      const sq = this.brain.squad;
+      if (sq && this.rig) {
+        const d = Math.atan2(Math.sin(sq.f.phase - this.t), Math.cos(sq.f.phase - this.t));
+        this.t += d * Math.min(1, dt * 4);
+      }
       if (this.dekaRig) this.roll += Math.hypot(m.x, m.z) / 0.5; // la rueda gira al rodar
     }
 

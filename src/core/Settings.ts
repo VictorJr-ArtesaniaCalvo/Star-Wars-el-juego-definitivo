@@ -13,6 +13,8 @@ export interface SettingsData {
   testRound: number;
   invincible: boolean;
   showFps: boolean;
+  /** Modo pruebas: ver el guía invisible de cada pelotón de B1. */
+  showSquadGuides: boolean;
   /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando o el clon normal de fase I. */
   character: 'commando' | 'clone';
 }
@@ -29,6 +31,7 @@ const DEFAULTS: SettingsData = {
   testRound: 1,
   invincible: false,
   showFps: false,
+  showSquadGuides: false,
   character: 'commando',
 };
 

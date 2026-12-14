@@ -366,6 +366,7 @@ export class Game {
     this.composer?.setPixelRatio(this.renderer.getPixelRatio());
     this.composer?.setSize(window.innerWidth, window.innerHeight);
     this.hud?.setFpsVisible(this.settings.data.showFps);
+    this.enemies?.setSquadDebug(this.settings.data.showSquadGuides); // marcador del guía de cada pelotón (modo pruebas)
     this.dirty = true;
   }
 

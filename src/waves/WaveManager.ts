@@ -4,6 +4,7 @@ import type { EnemyKind } from '../sim/types';
 import { SIZE_CHANGE } from '../enemies/sizes';
 import { currentZone } from '../world/zone';
 import { ARENA_ROUND, DOORS, ENEMY_DOORS, type Door } from '../world/arena/layout';
+import { PELOTON, b1WithSquadBonus, maxB1Alive, squadSizes } from '../enemies/squadConfig';
 
 /** En la arena, de vez en cuando una oleada entra solo por una o dos puertas (nunca dos seguidas ni la primera de la arena). */
 const SURPRISE_CHANCE = 0.25;
@@ -19,11 +20,14 @@ const CLEAR_TIME = 4.5;
 export const B2_FROM = 4;
 export const DROIDEKA_FROM = 7;
 
-/** Qué enemigos trae cada ronda: B1 siempre; B2 desde la ronda 4; droidekas desde la 7. */
+/**
+ * Qué enemigos trae cada ronda: B1 siempre; B2 desde la ronda 4; droidekas desde la 7.
+ * Los B1 van en pelotones y por eso son algo más que antes (`b1WithSquadBonus`, en src/enemies/squadConfig.ts).
+ */
 export function composition(round: number) {
   const b2 = round >= B2_FROM ? Math.floor((round - 2) / 2) : 0; // r4: 1, r6: 2, r8: 3…
   const droideka = round >= DROIDEKA_FROM ? Math.floor((round - 5) / 2) : 0; // r7: 1, r9: 2…
-  const b1 = Math.max(4, 3 + 2 * round - 2 * b2 - 3 * droideka);
+  const b1 = b1WithSquadBonus(Math.max(4, 3 + 2 * round - 2 * b2 - 3 * droideka), round);
   return { b1, b2, droideka };
 }
 
@@ -34,11 +38,6 @@ const MAX_DROIDEKA = 2;
 /** Parte de los droides que llega por detrás (empieza poco y sube hasta la mitad). */
 function rearShare(round: number) {
   return Math.min(0.5, 0.25 + 0.04 * (round - 1));
-}
-
-/** Cuántos pueden estar vivos a la vez. */
-function maxAlive(round: number) {
-  return Math.min(12, 3 + round);
 }
 
 /** Droide B2: lento, resistente y con disparos más fuertes. */
@@ -107,7 +106,12 @@ export class WaveManager {
   round = 0;
   phase: WavePhase = 'idle';
   private timer = 0;
+  /** B2 y droidekas que faltan por salir (sueltos). */
   private queue: EnemyKind[] = [];
+  /** Pelotones de B1 que faltan por salir (tamaño de cada uno). */
+  private squads: number[] = [];
+  private squadTimer = 0;
+  private squadsOut = 0;
   private spawnTimer = 0;
   private sinceKill = 0;
   private prevRemaining = 0;
@@ -123,7 +127,7 @@ export class WaveManager {
 
   /** Droides que quedan por destruir en esta ronda. */
   get remaining() {
-    return this.queue.length + this.enemies.aliveCount();
+    return this.queue.length + this.squads.reduce((a, b) => a + b, 0) + this.enemies.aliveCount();
   }
 
   start(round: number) {
@@ -136,6 +140,7 @@ export class WaveManager {
   stop() {
     this.phase = 'idle';
     this.queue = [];
+    this.squads = [];
     this.enemies.context.rush = false;
   }
 
@@ -145,8 +150,11 @@ export class WaveManager {
     this.sinceKill = 0;
     this.enemies.context.rush = false;
     this.queue = this.buildQueue(this.round);
-    this.prevRemaining = this.queue.length;
-    this.spawnTimer = 0;
+    this.squads = squadSizes(composition(this.round).b1, this.round);
+    this.squadsOut = 0;
+    this.squadTimer = 0;
+    this.prevRemaining = this.remaining;
+    this.spawnTimer = 4; // los pesados, un poco después del primer pelotón
     let sub =
       this.round === B2_FROM ? '¡Llegan los droides B2! Resisten más disparos'
       : this.round === DROIDEKA_FROM ? '¡Llegan los droidekas! Escudos: usa las granadas'
@@ -175,16 +183,27 @@ export class WaveManager {
     return names.length === 1 ? `¡Atención! Todos entran por la puerta ${names[0]}` : `¡Atención! Entran por las puertas ${names[0]} y ${names[1]}`;
   }
 
-  /** Lista de droides de la ronda, mezclados; los pesados nunca salen los primeros. */
+  /** Droides pesados de la ronda (B2 y droidekas, sueltos), mezclados. Los B1 van aparte, en pelotones. */
   private buildQueue(round: number): EnemyKind[] {
     const c = composition(round);
-    const q: EnemyKind[] = [...Array<EnemyKind>(c.b1).fill('b1'), ...Array<EnemyKind>(c.b2).fill('b2'), ...Array<EnemyKind>(c.droideka).fill('droideka')];
+    const q: EnemyKind[] = [...Array<EnemyKind>(c.b2).fill('b2'), ...Array<EnemyKind>(c.droideka).fill('droideka')];
     for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
-    // Los dos primeros son B1 para empezar con calma
-    for (let i = 0; i < Math.min(2, q.length); i++) {
-      if (q[i] !== 'b1') { const j = q.findIndex((k, idx) => idx >= 2 && k === 'b1'); if (j >= 0) [q[i], q[j]] = [q[j], q[i]]; }
-    }
     return q;
+  }
+
+  /** Saca el siguiente pelotón de B1 (todo junto, por la misma puerta o el mismo extremo del cañón). */
+  private spawnSquad(): boolean {
+    const size = this.squads[0];
+    const params = b1Params(this.round);
+    let ok = false;
+    if (currentZone() === 'arena') {
+      for (let k = 0; k < this.doors.length && !ok; k++) {
+        const door = this.doors[(this.doorTurn + k) % this.doors.length];
+        if (this.enemies.spawnSquadAtDoor(size, params, door)) { ok = true; this.doorTurn = (this.doorTurn + k + 1) % this.doors.length; }
+      }
+    } else ok = !!this.enemies.spawnSquad(size, params, Math.random() < rearShare(this.round), this.round);
+    if (ok) { this.squads.shift(); this.squadsOut++; }
+    return ok;
   }
 
   /** Siguiente droide que se puede sacar ahora (respetando el máximo de pesados vivos). */
@@ -212,13 +231,21 @@ export class WaveManager {
       const rem = this.remaining;
       if (rem < this.prevRemaining) this.sinceKill = 0; else this.sinceKill += dt;
       this.prevRemaining = rem;
-      this.enemies.context.rush = this.queue.length === 0 && rem <= 3 && this.sinceKill > RUSH_AFTER;
+      this.enemies.context.rush = this.queue.length === 0 && this.squads.length === 0 && rem <= 3 && this.sinceKill > RUSH_AFTER;
+      // Pelotones de B1: uno detrás de otro, con un pequeño retraso (si no queda ninguno vivo, el siguiente sale antes)
+      this.squadTimer -= dt;
+      const b1Alive = this.enemies.aliveCount('b1');
+      if (this.squads.length > 0 && b1Alive === 0 && this.squadTimer > 1.5) this.squadTimer = 1.5;
+      if (this.squads.length > 0 && this.squadTimer <= 0 && (b1Alive === 0 || b1Alive + this.squads[0] <= maxB1Alive(this.round))) {
+        this.squadTimer = this.spawnSquad() ? PELOTON.retraso[0] + Math.random() * (PELOTON.retraso[1] - PELOTON.retraso[0]) : 0.5;
+      }
+      // B2 y droidekas, sueltos como siempre (nunca antes que el primer pelotón)
       this.spawnTimer -= dt;
-      if (this.queue.length > 0 && this.spawnTimer <= 0 && this.enemies.aliveCount() < maxAlive(this.round)) {
+      if (this.queue.length > 0 && this.spawnTimer <= 0 && (this.squadsOut > 0 || this.squads.length === 0)) {
         const i = this.nextKind();
         if (i >= 0) {
           const kind = this.queue[i];
-          const params = kind === 'b2' ? b2Params(this.round) : kind === 'droideka' ? droidekaParams(this.round) : b1Params(this.round);
+          const params = kind === 'b2' ? b2Params(this.round) : droidekaParams(this.round);
           if (currentZone() === 'arena') {
             // por turnos entre las puertas de esta oleada; si en una no se puede (estás tú en el túnel), prueba la siguiente
             for (let k = 0; k < this.doors.length; k++) {
@@ -227,9 +254,9 @@ export class WaveManager {
             }
           } else if (this.enemies.spawn(kind, params, Math.random() < rearShare(this.round), this.round)) this.queue.splice(i, 1);
         }
-        this.spawnTimer = Math.max(0.7, 1.6 - 0.05 * this.round);
+        this.spawnTimer = i >= 0 ? Math.max(3, PELOTON.retraso[0] - 0.2 * this.round) : 0.7;
       }
-      if (this.queue.length === 0 && this.enemies.aliveCount() === 0) {
+      if (this.queue.length === 0 && this.squads.length === 0 && this.enemies.aliveCount() === 0) {
         // última ronda del cañón: al caer el último droide se pasa a la arena en el acto (empieza la cinemática de paso, sin esperar)
         if (this.round + 1 >= ARENA_ROUND && currentZone() === 'canyon' && this.ev.onEnterArena) {
           this.enemies.context.rush = false;

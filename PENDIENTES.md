@@ -26,7 +26,7 @@ Lista guardada el 2026-12-14 para ir desarrollándola **poco a poco, por partes 
 - Granadas elegibles: electroshock y otros tipos de detonador térmico.
 
 ## Enemigos
-- B1: aparecen en masa y avanzan en pelotones, con algo de libertad pero sin desagruparse mucho. B2 y droidekas, más sueltos.
+- ✅ B1 en pelotones (2026-12-14): aparecen juntos en pelotones de 4 a 10 (más grandes en rondas altas), unos 30 % más B1 al principio y un 10 % en rondas altas, salida escalonada, paso sincronizado, formación suelta tras un guía invisible, rutas por el centro o más abiertas, frenan y disparan al verte, cierran huecos y los restos se unen al pelotón más cercano. B2 y droidekas sin cambios. Números en `PELOTON` (`src/enemies/squadConfig.ts`). ⏳ Pendiente que Víctor lo pruebe en el iPhone (FPS, diversión).
 - B2: de vez en cuando, en vez de disparar, lanzan un cohete de muñeca en parábola, con aviso sonoro e indicador en el suelo de dónde va a caer.
 - Nuevo enemigo: geonosianos voladores que atacan desde arriba.
 - Pasadas ocasionales de droides buitre en vuelo rasante disparando, que obliguen a cubrirse.

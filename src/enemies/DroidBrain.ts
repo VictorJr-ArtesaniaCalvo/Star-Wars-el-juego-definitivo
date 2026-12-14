@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { GameEntity, ObstacleAvoidanceBehavior, SeekBehavior, Vector3 as YVec, Vehicle } from 'yuka';
 import type { Obstacle } from '../world/rocks';
-import { clampInside, groundHeight, standable, zoneObstacles } from '../world/zone';
+import { clampInside, groundHeight, standable, walkable, zoneObstacles } from '../world/zone';
 import type { Effects } from '../weapons/Effects';
+import type { Droid } from './Droid';
+import type { DroidSquad } from './DroidSquads';
 
 // Todo lo que el cerebro de un droide necesita saber del mundo.
 export interface BrainContext {
@@ -66,6 +68,33 @@ export const yukaObstaclesNow = () => getYukaObstacles();
 
 type Mode = 'advance' | 'cover' | 'hold';
 
+const _dir = new THREE.Vector3(), _org = new THREE.Vector3();
+let _probe: RAPIER.Capsule | null = null;
+/** ¿Cabe un droide de pie en ese punto (sin rocas ni muros; los demás droides no cuentan)? */
+export function freeSpot(x: number, z: number, ctx: BrainContext) {
+  _probe ??= new ctx.rapier.Capsule(0.55, 0.35);
+  let blocked = false;
+  ctx.physics.intersectionsWithShape({ x, y: groundHeight(x, z) + 1.3, z }, { x: 0, y: 0, z: 0, w: 1 }, _probe, (c) => {
+    if (ctx.isDroid(c.handle)) return true;
+    blocked = true;
+    return false;
+  });
+  return !blocked;
+}
+/** ¿Se vería al jugador desde ese punto del suelo (a la altura del pecho de un droide)? */
+export function losFrom(x: number, z: number, ctx: BrainContext, T: { x: number; y: number; z: number; crouching: boolean }) {
+  const R = ctx.rapier;
+  const oy = groundHeight(x, z) + 1.4;
+  const tx = T.x, ty = T.y + (T.crouching ? 0.6 : 1.2), tz = T.z;
+  _dir.set(tx - x, ty - oy, tz - z);
+  const len = _dir.length();
+  if (len < 0.5) return true;
+  _dir.divideScalar(len);
+  _org.set(x, oy, z);
+  const h = ctx.physics.castRay(new R.Ray(_org, _dir), len + 1, true, undefined, undefined, undefined, undefined, (c) => !ctx.isDroid(c.handle));
+  return !!h && h.collider.handle === ctx.playerCollider();
+}
+
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 /**
@@ -83,6 +112,16 @@ export class DroidBrain {
   deployed = true;
   private deployT = 0;
   yaw = 0;
+  /** El droide al que pertenece este cerebro (para buscar su sitio en el pelotón). */
+  self: Droid | null = null;
+  /** Pelotón al que pertenece (solo B1); null = va suelto, como los B2 y los droidekas. */
+  squad: DroidSquad | null = null;
+  private detour = { x: 0, z: 0, t: 0 };
+  private lastE = 0;
+  /** Velocidad del droide en pelotón (m/s). */
+  private mv = { x: 0, z: 0 };
+  private tries = 0;
+  private giveUp: { x: number; z: number } | null = null;
 
   private cover: Obstacle | null = null;
   private timer = 0;
@@ -117,7 +156,8 @@ export class DroidBrain {
   /** Al cambiar de zona: esquiva los obstáculos de la nueva. */
   refreshObstacles() { this.avoid.obstacles = getYukaObstacles(); }
 
-  reset(x: number, z: number, params: BrainParams, ctx: BrainContext) {
+  /** `inSquad`: va en un pelotón (no busca coberturas: su sitio se lo da la formación). */
+  reset(x: number, z: number, params: BrainParams, ctx: BrainContext, inSquad = false) {
     this.release(ctx);
     this.params = params;
     this.vehicle.maxSpeed = params.speed;
@@ -136,8 +176,13 @@ export class DroidBrain {
     this.deployed = !params.deployTime;
     this.deployT = 0;
     this.bad.clear();
-    this.choose(ctx);
+    this.squad = null;
+    this.detour.t = 0;
+    if (!inSquad) this.choose(ctx);
   }
+
+  /** ¿Ha visto al jugador en su última comprobación (al disparar)? */
+  get seesPlayer() { return this.hasLos && !this.moving; }
 
   /** Si se queda clavado contra una roca, rodea por un lado y no vuelve a elegir esa cobertura. */
   private unstick(x: number, z: number, ctx: BrainContext) {
@@ -159,16 +204,7 @@ export class DroidBrain {
 
   /** ¿Se vería al jugador desde ese punto del suelo? */
   private losFrom(x: number, z: number, ctx: BrainContext, T: { x: number; y: number; z: number; crouching: boolean }) {
-    const R = ctx.rapier;
-    const oy = groundHeight(x, z) + 1.4;
-    const tx = T.x, ty = T.y + (T.crouching ? 0.6 : 1.2), tz = T.z;
-    this.dir.set(tx - x, ty - oy, tz - z);
-    const len = this.dir.length();
-    if (len < 0.5) return true;
-    this.dir.divideScalar(len);
-    this.org.set(x, oy, z);
-    const h = ctx.physics.castRay(new R.Ray(this.org, this.dir), len + 1, true, undefined, undefined, undefined, undefined, (c) => !ctx.isDroid(c.handle));
-    return !!h && h.collider.handle === ctx.playerCollider();
+    return losFrom(x, z, ctx, T);
   }
 
   release(ctx: BrainContext) {
@@ -283,6 +319,7 @@ export class DroidBrain {
    * después, el cuerpo físico del droide lo ajusta contra las rocas.
    */
   think(dt: number, x: number, y: number, z: number, ctx: BrainContext, out: { dx: number; dz: number }) {
+    if (this.squad && this.self) { this.thinkSquad(dt, x, y, z, ctx, out); return; }
     const T = ctx.player();
     const v = this.vehicle;
     out.dx = out.dz = 0;
@@ -336,6 +373,106 @@ export class DroidBrain {
         if (this.noLos > 2.5 && this.burstLeft === 0) { this.holdDist = Math.max(7, this.holdDist - 2); this.choose(ctx); }
       }
     }
+  }
+
+  /**
+   * En pelotón: va a su sitio de la formación (que se mueve con el guía) y, cuando está en él y el pelotón no anda,
+   * se queda quieto mirando al jugador y dispara (con la misma puntería y daño de siempre).
+   */
+  private thinkSquad(dt: number, x: number, y: number, z: number, ctx: BrainContext, out: { dx: number; dz: number }) {
+    const T = ctx.player();
+    const f = this.squad!.f;
+    out.dx = out.dz = 0;
+    const slot = f.slotOf(this.self!);
+    if (!slot) { this.squad = null; this.choose(ctx); return; }
+    let tx = slot.x, tz = slot.z;
+    // rodeando algo en lo que se atascó: va un momento a un punto de lado y luego vuelve a su sitio
+    if (this.detour.t > 0) { this.detour.t -= dt; tx = this.detour.x; tz = this.detour.z; }
+    const e = Math.hypot(tx - x, tz - z);
+    const dT = Math.hypot(T.x - x, T.z - z);
+    const walking = f.guideSpeed > 0.3;
+    if (this.moving) {
+      if (e < 0.35 && !walking && this.detour.t <= 0) { this.stop(); this.mv.x = this.mv.z = 0; }
+    } else if ((e > 1 || (walking && e > 0.5)) && !(this.giveUp && !walking && Math.hypot(slot.x - this.giveUp.x, slot.z - this.giveUp.z) < 2.5)) {
+      this.giveUp = null;
+      this.moving = true;
+      this.stuck = 0; this.lastX = x; this.lastZ = z; this.lastE = e + 1;
+    }
+
+    if (this.moving) {
+      // no se acerca a su sitio (una roca o una cobertura en medio): la rodea por el lado más corto y vuelve a su sitio
+      this.stuck += dt;
+      if (this.stuck > 1.2) {
+        if (e > 1.2 && this.lastE - e < 0.3 && this.detour.t <= 0) {
+          // tras varios intentos sin poder llegar (su sitio cae encima de una roca), se queda donde está hasta que el pelotón ande
+          if (++this.tries >= 3 && !walking) { this.stop(); this.mv.x = this.mv.z = 0; this.tries = 0; this.giveUp = slot; return; }
+          this.goAround(x, z, tx, tz, e, ctx);
+        } else if (this.lastE - e >= 0.3) this.tries = 0;
+        this.stuck = 0; this.lastX = x; this.lastZ = z; this.lastE = e;
+      }
+      // a la velocidad del guía, algo más deprisa si se ha quedado atrás (y frenando al llegar). Va derecho a su sitio:
+      // el cuerpo sólido le hace resbalar por las rocas y, si una le corta el paso, la rodea (goAround)
+      const top = this.params.speed * 1.3 * (ctx.rush ? 1.5 : 1);
+      const want = Math.min(top, f.guideSpeed + e * 1.6 + 0.2);
+      const k = Math.min(1, dt * 8); // acelera y frena de forma suave
+      const l = Math.max(e, 0.01);
+      this.mv.x += (((tx - x) / l) * want - this.mv.x) * k;
+      this.mv.z += (((tz - z) / l) * want - this.mv.z) * k;
+      out.dx = this.mv.x * dt;
+      out.dz = this.mv.z * dt;
+      // en marcha, todos miran hacia donde va el pelotón; si se ha descolocado, hacia donde anda
+      const sp = Math.hypot(this.mv.x, this.mv.z);
+      let face = this.yaw;
+      if (e < 1.5 && walking) face = f.heading;
+      else if (sp > 0.3) face = Math.atan2(-this.mv.x, -this.mv.z);
+      let d = face - this.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      this.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * 6);
+      return;
+    }
+    // en su sitio: mira al jugador y dispara
+    const want = Math.atan2(-(T.x - x), -(T.z - z));
+    let d = want - this.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * 5);
+    this.fire(dt, x, y, z, T, dT, ctx);
+  }
+
+  /** Punto para rodear lo que hay entre el droide y su sitio (la roca más cercana en el camino; si no hay, a un lado). */
+  private goAround(x: number, z: number, tx: number, tz: number, e: number, ctx: BrainContext) {
+    const ux = (tx - x) / e, uz = (tz - z) / e;
+    let best: Obstacle | null = null, bestT = Infinity;
+    for (const o of zoneObstacles()) {
+      const t = (o.x - x) * ux + (o.z - z) * uz;
+      if (t < -o.radius || t > e + o.radius) continue;
+      const side = Math.abs(-(o.x - x) * uz + (o.z - z) * ux);
+      if (side < o.radius + 0.7 && t < bestT) { bestT = t; best = o; }
+    }
+    let px: number, pz: number;
+    if (best) {
+      // por el lado del obstáculo en el que ya está el droide, pasando su borde
+      const cross = -(best.x - x) * uz + (best.z - z) * ux;
+      const sgn = cross > 0 ? -1 : 1;
+      const r = best.radius + 1.3;
+      px = best.x - uz * sgn * r + ux * 0.6;
+      pz = best.z + ux * sgn * r + uz * 0.6;
+    } else {
+      const sgn = Math.random() < 0.5 ? 1 : -1;
+      px = x - uz * sgn * 2.5; pz = z + ux * sgn * 2.5;
+    }
+    [px, pz] = clampInside(px, pz, 1);
+    // si ese punto no está libre (una roca que no está en la lista de coberturas), prueba direcciones cada vez más abiertas
+    if (!best || !freeSpot(px, pz, ctx)) {
+      const a0 = Math.atan2(ux, uz), first = Math.random() < 0.5 ? 1 : -1;
+      for (const a of [0.5, 1, 1.5, 2.1, 2.7]) for (const sg of [first, -first]) {
+        const ang = a0 + a * sg, qx = x + Math.sin(ang) * 2.6, qz = z + Math.cos(ang) * 2.6;
+        if (walkable(qx, qz, 0.4) && freeSpot(x + Math.sin(ang) * 1.3, z + Math.cos(ang) * 1.3, ctx) && freeSpot(qx, qz, ctx)) {
+          this.detour.x = qx; this.detour.z = qz; this.detour.t = 1.4;
+          return;
+        }
+      }
+    }
+    this.detour.x = px; this.detour.z = pz; this.detour.t = 1.6;
   }
 
   private fire(dt: number, x: number, y: number, z: number, T: { x: number; y: number; z: number; crouching: boolean }, dT: number, ctx: BrainContext) {
