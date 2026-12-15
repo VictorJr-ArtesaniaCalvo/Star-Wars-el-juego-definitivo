@@ -12,7 +12,7 @@ import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 //  MENÚ «EQUIPO» (desde la pantalla principal; nunca en la pausa)
 // ============================================================================
 // Menú fijo a la izquierda con cuatro apartados: PERSONAJE (el que se abre al entrar), ARMAS, ARROJADIZOS y REFUERZOS (los compañeros).
-// En el centro se ve el modelo 3D de cada opción girando despacio sobre un fondo negro con un círculo de luz en el suelo; se pasa de una a otra con las flechas ‹ › o deslizando el dedo deprisa, y se gira el
+// En el centro se ve el modelo 3D de cada opción girando despacio sobre la imagen de la sala de clonación (de Víctor) con un círculo de luz tenue en el suelo; se pasa de una a otra con las flechas ‹ › o deslizando el dedo deprisa, y se gira el
 // modelo arrastrando despacio. Las que aún no existen salen como silueta negra con un candado y «PRÓXIMAMENTE».
 // De momento solo cambia algo de verdad el PERSONAJE (mi clon en las cinemáticas; en primera persona, en la fase 2). La elección se
 // guarda en los ajustes. Todo se dibuja con el mismo dibujador del juego (no se crea otro: ahorra memoria).
@@ -24,12 +24,15 @@ const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJAD
 /** Tamaño del E-5 de los clones compañeros (REFUERZOS) respecto al normal: un 20 % más pequeño (Víctor). Sus manos van tal cual
  *  vienen de la animación (el arma sigue a la mano derecha; la izquierda no se lleva al arma): luego se verá cómo cuadrar el arma. */
 const SQUAD_WEAPON_SCALE = 0.8;
+/** Fondo (sala de clonación): dónde está el centro del pasillo en la imagen (0 = borde izquierdo, 1 = derecho; las luces del fondo,
+ *  en el píxel 708 de 1200) y, si se recorta por arriba y abajo, qué parte queda (0 = la de abajo, 0,5 = el centro). */
+const EQUIP_FONDO = { pasillo: 0.59, alto: 0.5 };
 
 /** Sitio que se deja abajo para EQUIPAR y los puntos (px): el modelo se coloca entre el título y eso. */
 const EQUIP_FILL = { abajo: 80 };
 /** Cuánto más grande se ve cada apartado que antes (1 = como antes; Víctor pidió al menos un 50 % más en personajes, armas y
  *  refuerzos). Nunca más de lo que cabe entre el título y EQUIPAR. */
-const EQUIP_ZOOM: Record<EquipCat, number> = { personaje: 1.55, armas: 1.55, arrojadizos: 0.69, companeros: 1.5 }; // arrojadizos: un 40 % más pequeños que con 1,15 (Víctor)
+const EQUIP_ZOOM: Record<EquipCat, number> = { personaje: 1.55, armas: 1.32, arrojadizos: 0.69, companeros: 1.5 }; // arrojadizos: un 40 % más pequeños que con 1,15; armas: un 15 % más pequeñas que con 1,55 (Víctor)
 
 /** Animación de reposo de los personajes en esta pantalla (Mixamo, de Víctor). */
 const MENU_IDLE = 'Rifle_Idle_2';
@@ -121,20 +124,23 @@ export class EquipMenu {
   private holdYaw = false;
 
   constructor(private settings: Settings, private onClose: () => void) {
-    // luz: ambiente suave, una principal desde delante y arriba y otra por detrás (perfila las formas)
+    // fondo: la sala de los tanques de clonación (imagen de Víctor, `public/equipo-fondo.jpg`); se carga al abrir EQUIPO
     this.scene.background = new THREE.Color(0x000000);
-    this.scene.add(new THREE.HemisphereLight(0xfff1e0, 0x1a120c, 1.1));
-    const key = new THREE.DirectionalLight(0xfff4e6, 2.3);
+    // luz blanca y azulada (como la de los tanques; antes anaranjada): ambiente suave, una principal desde delante y arriba y otra
+    // por detrás que perfila las formas
+    this.scene.add(new THREE.HemisphereLight(0xeef5ff, 0x0b1218, 1.1));
+    const key = new THREE.DirectionalLight(0xf4f9ff, 2.3);
     key.position.set(1.5, 3, 3);
-    const rim = new THREE.DirectionalLight(0xffc890, 1.8);
+    const rim = new THREE.DirectionalLight(0x9fdcff, 1.8);
     rim.position.set(-2, 2.5, -3);
     this.scene.add(key, rim);
     this.floor = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({
-      map: radial([[0, 'rgba(255,214,170,0.55)'], [0.45, 'rgba(255,170,110,0.22)'], [1, 'rgba(255,150,90,0)']]), transparent: true, depthWrite: false,
+      // círculo de luz del suelo, blanco azulado y tenue (Víctor: que no se vea tanto)
+      map: radial([[0, 'rgba(215,240,255,0.26)'], [0.45, 'rgba(150,210,245,0.09)'], [1, 'rgba(120,200,240,0)']]), transparent: true, depthWrite: false,
     }));
     this.floor.rotation.x = -Math.PI / 2;
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: radial([[0, 'rgba(255,190,130,0.30)'], [0.5, 'rgba(200,110,60,0.10)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false,
+      map: radial([[0, 'rgba(170,225,255,0.22)'], [0.5, 'rgba(80,150,190,0.08)'], [1, 'rgba(0,0,0,0)']]), transparent: true, depthWrite: false,
     }));
     this.scene.add(this.floor, this.glow, this.turn);
 
@@ -392,6 +398,30 @@ export class EquipMenu {
   }
 
   /** Cada imagen, mientras se ve un apartado: gira el modelo, anima los clones y lo dibuja. */
+  private bg?: THREE.Texture;
+  /**
+   * Fondo de la sala de clonación: llena la pantalla sin deformarse y se coloca para que el centro del pasillo quede justo detrás
+   * del modelo (`centerX`: dónde está el modelo, de 0 a 1 de ancho de pantalla). Si hace falta, se agranda un poco para poder correrlo.
+   */
+  private fitBackground(aspect: number, centerX: number) {
+    if (!this.bg) {
+      this.bg = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}equipo-fondo.jpg`, (t) => { this.scene.background = t; });
+      this.bg.colorSpace = THREE.SRGBColorSpace;
+    }
+    const img = this.bg.image as HTMLImageElement | undefined;
+    if (!img?.width) return;
+    const ia = img.width / img.height;
+    // trozo de la imagen que se ve (de 0 a 1), como mucho entero, sin deformar
+    let vw = Math.min(1, aspect / ia), vh = Math.min(1, ia / aspect);
+    // el pasillo (EQUIP_FONDO.pasillo) cae en centerX: si para eso se saldría la imagen por un lado, se agranda lo justo
+    const c = EQUIP_FONDO.pasillo, sx = Math.min(0.95, Math.max(0.05, centerX));
+    const fit = Math.min(c / sx, (1 - c) / (1 - sx));
+    if (vw > fit) { const z = vw / fit; vw /= z; vh /= z; }
+    const left = Math.min(1 - vw, Math.max(0, c - sx * vw));
+    this.bg.repeat.set(vw, vh);
+    this.bg.offset.set(left, (1 - vh) * EQUIP_FONDO.alto);
+  }
+
   render(renderer: THREE.WebGLRenderer, dt: number) {
     this.t += dt;
     if (this.holdYaw) { /* quieto en la vista elegida en el panel de postura (se puede girar con el dedo) */ }
@@ -438,6 +468,7 @@ export class EquipMenu {
     const modelY = ((1 - (lo + hi) / 2) / 2) * h;
     this.camera.setViewOffset(w, h, w / 2 - (box.left + box.width / 2), modelY - (top + bottom) / 2, w, h);
     this.camera.updateProjectionMatrix();
+    this.fitBackground(w / h, (box.left + box.width / 2) / w);
     renderer.setRenderTarget(null);
     renderer.render(this.scene, this.camera);
     // «PRÓXIMAMENTE» con el candado, flotando sobre el centro de la silueta (encima ya no hay sitio: el modelo llena el hueco)
