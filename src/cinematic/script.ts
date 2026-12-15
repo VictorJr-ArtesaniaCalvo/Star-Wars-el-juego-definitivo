@@ -110,14 +110,16 @@ export const VUELO = {
  * cañón (luego sigue la toma 2A). `curva`: puntos por los que pasa, [x, altura sobre el suelo del cráter, z].
  */
 export const LLEGADA = {
-  curva: [[9, 84, 215], [13, 79.5, 131], [18, 46, 96], [20, 26, 58]] as Punto[],
-  /** Segundo de la toma en que sale y cuánto tarda en recorrer la curva (unos 177 m: sale a ~60 m/s y frena). */
+  // suavizada (Víctor, 2026-12-15): baja poco a poco desde lejos, el cambio a picado lo hace justo encima de la cámara (fuera de
+  // la imagen) y lo que se ve es un descenso constante que se va suavizando, sin tirones (como mucho ~20°/s)
+  curva: [[8, 91, 228], [11, 85, 178], [13, 79.5, 131], [16, 62, 103], [18, 46, 74], [20, 33, 42]] as Punto[],
+  /** Segundo de la toma en que sale y cuánto tarda en recorrer la curva (199 m: sale a ~70 m/s y frena). Un 15 % más rápida que al principio (Víctor). */
   empieza: 0.2,
-  dura: 4.8,
+  dura: 4.69,
   /** Velocidad al final, como parte de la media (0,3 ≈ 12 m/s, la de la toma 2A). */
   final: 0.3,
-  /** Inclinación lateral (grados) en lo más fuerte del viraje. */
-  alabeo: 22,
+  /** Inclinación lateral (grados) en lo más fuerte del viraje (antes 22: más suave, Víctor). */
+  alabeo: 15,
 };
 
 /** Dónde están de pie los dos soldados (clon normal y, a su derecha, el comando) junto a la puerta abierta (dentro de la nave, en metros; el suelo de la bahía está a ‑3,35). `separacion`: entre uno y otro. */
@@ -126,8 +128,29 @@ export const PIERNAS = { x: 0.81, suelo: -3.35, z: -0.68, separacion: 1.75 }; //
 /** Estaturas (m). */
 export const ESTATURA = { clon: 1.83, comando: 1.85 };
 
-/** Droides B1 de la toma 4: dónde empiezan a andar (x, z). Avanzan hacia el sur (hacia la cámara). */
-export const DROIDES: Array<[number, number]> = [[-3, -72], [1.5, -70], [5.5, -74], [-0.5, -77], [3.5, -79], [-6, -77.5], [8, -71]];
+/**
+ * Droides B1 de la toma 4: un pelotón como los de la partida (Víctor, 2026-12-15): en cuña, a 1,7–1,9 m unos de otros, con el
+ * paso sincronizado. Dónde empiezan a andar (x, z); avanzan hacia el sur (hacia la cámara), algo en diagonal (`RUMBO_DROIDES`).
+ * Colocados en el pasillo libre entre las rocas: ninguno pisa ni atraviesa una roca en toda la toma (comprobado con las rocas
+ * del juego: el más justo pasa a 0,6 m; si se mueven rocas o se alarga la toma, volver a comprobarlo).
+ */
+export const DROIDES: Array<[number, number]> = [
+  [-3.75, -66.0],
+  [-4.12, -67.85], [-2.2, -67.29],
+  [-4.42, -69.86], [-2.58, -69.1], [-0.72, -68.61],
+  [-4.72, -71.78], [-2.86, -71.19], [-1.08, -70.36], [0.72, -69.84],
+];
+/** Hacia dónde andan los droides de la toma 4 (grados; 0 = recto al sur, negativo = hacia el oeste, hacia la cámara). */
+export const RUMBO_DROIDES = -20;
+/** Disparos del pelotón mientras anda (como los B1 de la partida): solo un tercio de ellos, elegidos al azar, en ráfagas sueltas. */
+export const DISPAROS_DROIDES = {
+  tirador: 1 / 3, // parte del pelotón que dispara
+  rafaga: [2, 3] as [number, number], // disparos por ráfaga
+  entre: 0.22, // segundos entre disparos de una ráfaga
+  espera: [1.4, 3.2] as [number, number], // segundos entre ráfagas de un mismo droide (el primero, algo antes)
+  /** Hacia dónde: hacia la zona del comando (al sur), con este error en metros: los rayos cruzan la imagen en diagonal. */
+  fallo: [0.5, 4] as [number, number],
+};
 
 // ---------- Las tomas ----------
 export const TOMAS: Toma[] = [
@@ -188,8 +211,9 @@ export const TOMAS: Toma[] = [
     camara: {
       tipo: 'canonera',
       // por encima de los hombros de los dos soldados, mirando abajo a nuestra cañonera estrellada (30 cm más cerca de ellos que antes: se ve menos el interior)
-      desde: { pos: [1.75, -1.25, 0.85], mira: [5.5, -6.8, -6.6] },
-      hasta: { pos: [1.6, -1.3, 0.75], mira: [2.4, -7.2, -7.6] },
+      // mirando 15° más arriba que antes, más hacia el horizonte (Víctor): de 34° a 19° hacia abajo al empezar y de 35° a 20° al acabar
+      desde: { pos: [1.75, -1.25, 0.85], mira: [5.5, -4.06, -6.6] },
+      hasta: { pos: [1.6, -1.3, 0.75], mira: [2.4, -4.37, -7.6] },
     },
     angulo: 64,
     temblor: 0.35,
@@ -217,8 +241,8 @@ export const TOMAS: Toma[] = [
     duracion: 5,
     camara: {
       tipo: 'recorrido',
-      desde: { pos: [-4, 1.4, -51], mira: [1, 1.5, -74] },
-      hasta: { pos: [-3.5, 1.3, -53], mira: [1, 1.4, -74] },
+      desde: { pos: [-4, 1.4, -51], mira: [-0.5, 1.5, -72] },
+      hasta: { pos: [-3.5, 1.3, -53], mira: [-4.5, 1.4, -68] }, // sigue al pelotón, que avanza en diagonal hacia la izquierda
     },
     angulo: 28,
     temblor: 0.05,

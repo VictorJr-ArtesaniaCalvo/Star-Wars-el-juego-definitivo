@@ -40,7 +40,8 @@ export function arrivalAt(u: number, base: number) {
   const kk = Math.min(1, k), total = curve().total;
   const d = along(kk) * total;
   const pos = pointAt(d, new THREE.Vector3());
-  const dir = pointAt(d + 1, new THREE.Vector3()).sub(pointAt(d - 1, new THREE.Vector3())).normalize();
+  // el morro mira a lo largo de 16 m de curva (no de 2): los cambios de dirección se reparten y no dan tirones
+  const dir = pointAt(d + 8, new THREE.Vector3()).sub(pointAt(d - 8, new THREE.Vector3())).normalize();
   if (k > 1) pos.addScaledVector(dir, (k - 1) * LLEGADA.dura * (LLEGADA.final * total) / LLEGADA.dura); // si la toma sigue, sigue recto
   pos.y += base;
   // vira a su derecha (hacia el este) y acaba con la inclinación de la toma 2A (5° hacia dentro del cañón)

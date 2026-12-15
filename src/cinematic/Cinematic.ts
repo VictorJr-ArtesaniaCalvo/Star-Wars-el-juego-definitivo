@@ -9,7 +9,7 @@ import { commandoModelReady } from '../player/commandoModel';
 import { getClip } from '../anim/mixamo';
 import { laatPeak } from '../audio/CineSounds';
 import { arrivalAt, closestPass } from './cineArrival';
-import { COMANDO, DROIDES, ESTATURA, PIERNAS, SALIDA, TOMAS, VUELO, type Actor, type Camara, type Evento, type Postura, type Punto, type Toma, type Vista } from './script';
+import { COMANDO, DISPAROS_DROIDES, DROIDES, RUMBO_DROIDES, ESTATURA, PIERNAS, SALIDA, TOMAS, VUELO, type Actor, type Camara, type Evento, type Postura, type Punto, type Toma, type Vista } from './script';
 
 // Reproductor de la cinemática inicial: sigue el guion (script.ts) segundo a segundo.
 // Mueve la cámara, enseña y anima los «actores», lanza sonidos y efectos, y maneja lo que va por encima de la imagen
@@ -50,6 +50,8 @@ export class Cinematic {
   private impulse = 0;
   /** Toma 1B: el sonido grabado de la pasada ya suena; la distancia anterior de la nave (para el cambio de tono). */
   private flybyOn = false;
+  /** Toma 4: los droides que disparan (un tercio, al azar) y cuándo les toca la próxima ráfaga / el próximo disparo. */
+  private shooters: Array<{ i: number; next: number; left: number }> = [];
   private lastShipDist = -1;
   private skipT = -1;
   private held = false;
@@ -130,7 +132,7 @@ export class Cinematic {
     this.legs.group.position.set(PIERNAS.x, PIERNAS.suelo, PIERNAS.z); // en el suelo de la bahía, junto a la puerta
     this.ship.add(this.legs.group);
     this.commando.group.position.set(COMANDO.x, terrainHeight(COMANDO.x, COMANDO.z), COMANDO.z);
-    this.droids = new B1Walkers(DROIDES);
+    this.droids = new B1Walkers(DROIDES, RUMBO_DROIDES);
     for (const o of [this.ship, this.commando.group, this.droids.group]) { o.visible = false; scene.add(o); }
   }
 
@@ -153,6 +155,7 @@ export class Cinematic {
     this.impulse = 0;
     this.flybyOn = false;
     this.lastShipDist = -1;
+    this.shooters = [];
     this.fire = null;
     this.subs = [];
     this.subShown = -1;
@@ -328,6 +331,31 @@ export class Cinematic {
     this.lastShipDist = near;
   }
 
+  /**
+   * Toma 4: un tercio del pelotón (elegido al azar) dispara mientras anda, en ráfagas sueltas de 2 o 3 disparos, hacia la zona
+   * del comando, al sur (los rayos rojos cruzan la imagen junto a la cámara). Cada uno espera un rato distinto entre ráfagas.
+   */
+  private droidsFire(u: number) {
+    const D = DISPAROS_DROIDES, rnd = (r: [number, number]) => r[0] + Math.random() * (r[1] - r[0]);
+    if (u < 0.05 || !this.shooters.length) {
+      const ids = [...Array(this.droids!.count).keys()].sort(() => Math.random() - 0.5);
+      const n = Math.max(1, Math.round(ids.length * D.tirador));
+      this.shooters = ids.slice(0, n).map((i) => ({ i, next: 0.4 + Math.random() * 1.6, left: 0 }));
+    }
+    const cam = this.d.camera.position;
+    for (const s of this.shooters) {
+      if (u < s.next) continue;
+      if (s.left <= 0) s.left = Math.round(rnd(D.rafaga));
+      const from = this.droids!.muzzle(s.i, new THREE.Vector3());
+      const side = (Math.random() < 0.5 ? -1 : 1) * rnd(D.fallo);
+      const to = new THREE.Vector3(COMANDO.x + side, terrainHeight(COMANDO.x, COMANDO.z) + 0.6 + Math.random() * 1.8, COMANDO.z + Math.random() * 4);
+      this.d.effects.enemyBolt(from, to);
+      this.d.audio.enemyShot('b1', from.x, from.y, from.z, from.distanceTo(cam));
+      s.left--;
+      s.next = u + (s.left > 0 ? D.entre : rnd(D.espera));
+    }
+  }
+
   /** Segundos desde que empezó la pasada de la cañonera (la primera toma con la cámara en la nave). */
   private flightTime() { return Math.max(0, this.t - this.flightStart); }
 
@@ -426,7 +454,7 @@ export class Cinematic {
     }
     if (s.llegada) this.flyArrival(u, dt);
     this.legs?.sway(this.t, this.flightTime());
-    if (s.actores?.includes('droides')) this.droids!.update(u);
+    if (s.actores?.includes('droides')) { this.droids!.update(u); this.droidsFire(u); }
     this.updatePose(s, u);
 
     // Lo que va encima de la imagen
