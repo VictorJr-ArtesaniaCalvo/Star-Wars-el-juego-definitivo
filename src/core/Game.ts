@@ -10,6 +10,7 @@ import { loadLaat } from '../world/laat';
 import { loadCapitalShips } from '../world/skyLife';
 import { loadConsular } from '../world/consular';
 import { EnemyManager } from '../enemies/EnemyManager';
+import { Allies } from '../allies/Allies';
 import { AudioEngine } from '../audio/AudioEngine';
 import { InputManager } from '../input/InputManager';
 import { EYE_CROUCH, EYE_STAND, PlayerController } from '../player/PlayerController';
@@ -90,6 +91,8 @@ export class Game {
 
   state: GameState = { players: [], enemies: [], round: 0, kills: 0 };
   enemies!: EnemyManager;
+  /** Clones compañeros. */
+  allies!: Allies;
   blaster = new Blaster();
   effects!: Effects;
   viewModel!: ViewModel;
@@ -236,9 +239,22 @@ export class Game {
         this.droidVoices.died(x, z, this.enemies.droids, pl.state); // un compañero cercano puede decir «baja» (cuando haya esa frase)
       },
       appear: (kind, x, y, z) => { if (kind === 'b1' || kind === 'b2') this.audio.droidAppear(x, y, z); },
+      allies: () => this.allies.targets(), // los droides disparan al que tengan más cerca y a la vista: tú o un compañero
+      hurtAlly: (h, amount) => this.allies.hurt(h, amount),
+    });
+    // clones compañeros: te siguen y disparan a los droides (src/allies)
+    this.allies = new Allies(this.scene, RAPIER, this.physics, {
+      physics: this.physics, rapier: RAPIER, effects: this.effects,
+      player: () => pl.state, playerYaw: () => this.yaw, playerCollider: () => pl.collider.handle,
+      droids: () => this.enemies.droids, findDroid: (h) => this.enemies.find(h), droidCtx: () => this.enemies.context,
+      shot: (x, y, z) => this.audio.allyShot(x, y, z),
+      invincible: () => this.settings.data.alliesInvincible,
+      showTargets: () => this.settings.data.showAllyTargets,
+      announce: (text) => this.hud.healPop(text),
     });
     this.waves = new WaveManager(this.enemies, {
       onEnterArena: (round) => this.arenaReached(round),
+      onRoundStart: (round) => this.allies.roundStart(round),
       onBanner: (title, sub, sec) => this.hud.showBanner(title, sub, sec),
       onRoundCleared: () => {
         const p = this.state.players[0];
@@ -321,6 +337,7 @@ export class Game {
     if (currentZone() === 'arena' && !arenaStart) { arena.reloadForCanyon(this); return; }
     this.testMode = s.invincible || s.testRound > 1;
     this.enemies.clear();
+    this.allies.clear(); // los compañeros aparecen al empezar la primera ronda
     this.effects.clear();
     const p = this.state.players[0];
     p.health = 100;
@@ -404,6 +421,7 @@ export class Game {
   private quitToMenu() {
     this.waves.stop();
     this.enemies.clear();
+    this.allies.clear();
     this.effects.clear();
     this.grenadeSys.clear();
     this.medkits.clear();

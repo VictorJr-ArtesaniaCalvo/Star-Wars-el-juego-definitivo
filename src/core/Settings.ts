@@ -17,6 +17,10 @@ export interface SettingsData {
   showSquadGuides: boolean;
   /** Modo pruebas: contadores de estabilidad en pantalla (sonidos, objetos, texturas). */
   showStats: boolean;
+  /** Modo pruebas: los clones compañeros no reciben daño. */
+  alliesInvincible: boolean;
+  /** Modo pruebas: ver a dónde quiere ir cada clon compañero y a qué droide apunta. */
+  showAllyTargets: boolean;
   /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando o el clon normal de fase I. */
   character: 'commando' | 'clone';
 }
@@ -35,6 +39,8 @@ const DEFAULTS: SettingsData = {
   showFps: false,
   showSquadGuides: false,
   showStats: false,
+  alliesInvincible: false,
+  showAllyTargets: false,
   character: 'commando',
 };
 

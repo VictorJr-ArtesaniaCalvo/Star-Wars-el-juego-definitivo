@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import { GameEntity, ObstacleAvoidanceBehavior, SeekBehavior, Vector3 as YVec, Vehicle } from 'yuka';
 import { footRadius, type Obstacle } from '../world/rocks';
-import { clampInside, groundHeight, standable, walkable, zoneObstacles } from '../world/zone';
+import { clampInside, standable, walkable, zoneObstacles } from '../world/zone';
 import type { Effects } from '../weapons/Effects';
 import type { Droid } from './Droid';
 import type { DroidSquad } from './DroidSquads';
+import { freeSpot, losFrom, losTo, type AimTarget } from './droidSight';
+export type { AimTarget } from './droidSight';
 
 // Todo lo que el cerebro de un droide necesita saber del mundo.
 export interface BrainContext {
@@ -26,7 +28,14 @@ export interface BrainContext {
   /** Aviso de que un droide ha sido destruido (para soltar un kit médico). */
   died?: (kind: 'b1' | 'b2' | 'droideka', x: number, z: number) => void;
   appear?: (kind: 'b1' | 'b2' | 'droideka', x: number, y: number, z: number) => void;
+  /** Clones compañeros vivos: los droides disparan al que tengan más cerca y a la vista (tú o uno de ellos). */
+  allies?: () => readonly AimTarget[];
+  /** Un disparo ha dado a ese cuerpo sólido: si es un compañero, recibe el daño (devuelve true). */
+  hurtAlly?: (collider: number, amount: number) => boolean;
 }
+
+const _playerAim: AimTarget = { x: 0, y: 0, z: 0, crouching: false, collider: -1 };
+const _cands: Array<[number, AimTarget]> = [];
 
 /** Dificultad de un droide (cambia con la ronda). */
 export interface BrainParams {
@@ -68,32 +77,7 @@ export const yukaObstaclesNow = () => getYukaObstacles();
 
 type Mode = 'advance' | 'cover' | 'hold';
 
-const _dir = new THREE.Vector3(), _org = new THREE.Vector3();
-let _probe: RAPIER.Capsule | null = null;
-/** ¿Cabe un droide de pie en ese punto (sin rocas ni muros; los demás droides no cuentan)? */
-export function freeSpot(x: number, z: number, ctx: BrainContext) {
-  _probe ??= new ctx.rapier.Capsule(0.55, 0.35);
-  let blocked = false;
-  ctx.physics.intersectionsWithShape({ x, y: groundHeight(x, z) + 1.3, z }, { x: 0, y: 0, z: 0, w: 1 }, _probe, (c) => {
-    if (ctx.isDroid(c.handle)) return true;
-    blocked = true;
-    return false;
-  });
-  return !blocked;
-}
-/** ¿Se vería al jugador desde ese punto del suelo (a la altura del pecho de un droide)? */
-export function losFrom(x: number, z: number, ctx: BrainContext, T: { x: number; y: number; z: number; crouching: boolean }) {
-  const R = ctx.rapier;
-  const oy = groundHeight(x, z) + 1.4;
-  const tx = T.x, ty = T.y + (T.crouching ? 0.6 : 1.2), tz = T.z;
-  _dir.set(tx - x, ty - oy, tz - z);
-  const len = _dir.length();
-  if (len < 0.5) return true;
-  _dir.divideScalar(len);
-  _org.set(x, oy, z);
-  const h = ctx.physics.castRay(new R.Ray(_org, _dir), len + 1, true, undefined, undefined, undefined, undefined, (c) => !ctx.isDroid(c.handle));
-  return !!h && h.collider.handle === ctx.playerCollider();
-}
+export { freeSpot, losFrom } from './droidSight';
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -178,6 +162,8 @@ export class DroidBrain {
     this.bad.clear();
     this.squad = null;
     this.detour.t = 0;
+    this.aimAt = null;
+    this.aimPick = 0;
     if (!inSquad) this.choose(ctx);
   }
 
@@ -355,13 +341,14 @@ export class DroidBrain {
         if (this.params.deployTime) this.deployed = false; // rodando, cerrado
       }
     } else {
-      // Quieto: gira hacia el jugador y dispara.
-      const want = Math.atan2(-(T.x - x), -(T.z - z));
+      // Quieto: gira hacia su objetivo (el jugador o el compañero más cercano que vea) y dispara.
+      const A = this.aimTarget(dt, x, z, ctx);
+      const want = Math.atan2(-(A.x - x), -(A.z - z));
       let d = want - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * 5);
       if (!this.deployed) { this.deployT -= dt; if (this.deployT <= 0) this.deployed = true; }
-      if (this.deployed) this.fire(dt, x, y, z, T, dT, ctx);
+      if (this.deployed) this.fire(dt, x, y, z, A, A === _playerAim ? dT : Math.hypot(A.x - x, A.z - z), ctx);
 
       this.timer -= dt;
       if (this.timer <= 0 && this.burstLeft === 0) this.choose(ctx);
@@ -433,12 +420,13 @@ export class DroidBrain {
       this.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * 6);
       return;
     }
-    // en su sitio: mira al jugador y dispara
-    const want = Math.atan2(-(T.x - x), -(T.z - z));
+    // en su sitio: mira a su objetivo (el jugador o el compañero más cercano que vea) y dispara
+    const A = this.aimTarget(dt, x, z, ctx);
+    const want = Math.atan2(-(A.x - x), -(A.z - z));
     let d = want - this.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * 5);
-    this.fire(dt, x, y, z, T, dT, ctx);
+    this.fire(dt, x, y, z, A, A === _playerAim ? dT : Math.hypot(A.x - x, A.z - z), ctx);
   }
 
   /** Punto para rodear lo que hay entre el droide y su sitio (la roca más cercana en el camino; si no hay, a un lado). */
@@ -479,17 +467,17 @@ export class DroidBrain {
     this.detour.x = px; this.detour.z = pz; this.detour.t = 1.6;
   }
 
-  private fire(dt: number, x: number, y: number, z: number, T: { x: number; y: number; z: number; crouching: boolean }, dT: number, ctx: BrainContext) {
+  private fire(dt: number, x: number, y: number, z: number, T: AimTarget, dT: number, ctx: BrainContext) {
     if (dT > FIRE_RANGE) return;
     if (this.aimDelay > 0) { this.aimDelay -= dt; return; }
     const R = ctx.rapier;
-    const playerHandle = ctx.playerCollider();
+    const targetHandle = T.collider;
     const tx = T.x, ty = T.y + (T.crouching ? 0.6 : 1.2), tz = T.z;
     const mf = this.params.muzzleFwd ?? 0.35;
     const ms = (this.params.muzzleSide ?? 0) * (this.params.muzzleAlt ? this.handSide : 1);
     this.org.set(x - Math.sin(this.yaw) * mf + Math.cos(this.yaw) * ms, y + (this.params.muzzleY ?? 1.2), z - Math.cos(this.yaw) * mf - Math.sin(this.yaw) * ms);
 
-    // ¿Veo al jugador? (se comprueba unas cuatro veces por segundo)
+    // ¿Veo a mi objetivo? (se comprueba unas cuatro veces por segundo)
     this.losTimer -= dt;
     if (this.losTimer <= 0 && this.burstLeft === 0) {
       this.losTimer = 0.25;
@@ -497,7 +485,7 @@ export class DroidBrain {
       const len = this.dir.length();
       this.dir.divideScalar(len);
       const h = ctx.physics.castRay(new R.Ray(this.org, this.dir), len + 1, true, undefined, undefined, undefined, undefined, (c) => !ctx.isDroid(c.handle));
-      this.hasLos = !!h && h.collider.handle === playerHandle;
+      this.hasLos = !!h && h.collider.handle === targetHandle;
     }
 
     if (this.burstLeft > 0) {
@@ -518,6 +506,35 @@ export class DroidBrain {
   }
 
   private handSide = 1;
+  /** Compañero al que apunta (null = al jugador) y cuándo vuelve a elegir. */
+  private aimAt: AimTarget | null = null;
+  private aimPick = 0;
+
+  /**
+   * A quién dispara: al que tenga más cerca y a la vista, el jugador o un compañero (si no ve a ninguno, al jugador).
+   * Se revisa cada segundo más o menos y nunca a mitad de una ráfaga. Sin compañeros no gasta nada.
+   */
+  private aimTarget(dt: number, x: number, z: number, ctx: BrainContext): AimTarget {
+    const P = ctx.player(), pa = _playerAim;
+    pa.x = P.x; pa.y = P.y; pa.z = P.z; pa.crouching = P.crouching; pa.collider = ctx.playerCollider();
+    const list = ctx.allies?.();
+    if (!list || !list.length) { this.aimAt = null; return pa; }
+    if (this.aimAt && !list.includes(this.aimAt)) { this.aimAt = null; this.aimPick = 0; } // ha caído
+    this.aimPick -= dt;
+    if (this.aimPick <= 0 && this.burstLeft === 0) {
+      this.aimPick = rnd(0.8, 1.3);
+      _cands.length = 0;
+      _cands.push([Math.hypot(pa.x - x, pa.z - z), pa]);
+      for (const a of list) _cands.push([Math.hypot(a.x - x, a.z - z), a]);
+      _cands.sort((p, q) => p[0] - q[0]);
+      let pick: AimTarget = pa;
+      for (const [, c] of _cands) if (losTo(x, z, ctx, c)) { pick = c; break; }
+      const changed = (pick === pa ? null : pick) !== this.aimAt;
+      this.aimAt = pick === pa ? null : pick;
+      if (changed) this.losTimer = 0;
+    }
+    return this.aimAt ?? pa;
+  }
 
   private shoot(tx: number, ty: number, tz: number, dT: number, ctx: BrainContext) {
     const R = ctx.rapier;
@@ -538,6 +555,7 @@ export class DroidBrain {
     ctx.audio?.(this.params.sfx ?? 'b1', this.org.x, this.org.y, this.org.z, dT);
     if (h) {
       if (h.collider.handle === ctx.playerCollider()) ctx.damagePlayer(this.params.damage, this.org.x, this.org.z);
+      else if (ctx.hurtAlly?.(h.collider.handle, this.params.damage)) ctx.effects.flash(this.end, 0xffa060); // a un compañero
       else { ctx.effects.flash(this.end, 0xffa060); ctx.effects.impact(this.end, this.dir, 'enemy'); }
     }
   }

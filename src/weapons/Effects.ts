@@ -154,7 +154,7 @@ export class Effects {
     const glowGeo = new THREE.BoxGeometry(0.16, 0.16, BOLT_LENGTH * 1.15);
     glowGeo.translate(0, 0, BOLT_LENGTH * 0.575);
     const boltGlow = new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.26, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 24; i++) { // los tuyos y los de los compañeros
       const mesh = new THREE.Mesh(boltGeo, boltMat);
       mesh.add(new THREE.Mesh(glowGeo, boltGlow)); // aura azul
       mesh.visible = false;

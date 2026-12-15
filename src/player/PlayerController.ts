@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { InputCommand, PlayerState } from '../sim/types';
 import { groundHeight, walkable } from '../world/zone';
+import { NOT_ALLIES } from '../allies/Ally';
 
 const RADIUS = 0.35;
 const HALF_STAND = 0.575; // altura total de pie: 1,85 m (la estatura del clon comando)
@@ -100,7 +101,7 @@ export class PlayerController {
     // Mientras sube (salto) no se pega al suelo; al caer o andar, sí.
     if (this.vy > 0) this.controller.disableSnapToGround();
     else this.controller.enableSnapToGround(0.4);
-    this.controller.computeColliderMovement(this.collider, { x: vx * dt, y: this.vy * dt, z: vz * dt });
+    this.controller.computeColliderMovement(this.collider, { x: vx * dt, y: this.vy * dt, z: vz * dt }, undefined, NOT_ALLIES); // los compañeros no te cortan el paso
     const m = this.controller.computedMovement();
     this.grounded = this.controller.computedGrounded();
 

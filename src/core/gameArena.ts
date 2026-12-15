@@ -47,6 +47,7 @@ function beginArenaCinematic(g: Game, round: number, shot: number) {
   g.arenaRound = round;
   g.waves.stop();
   g.enemies.clear();
+  g.allies.setShown(false); // los compañeros no salen en la cinemática: al acabar, aparecen a tu lado
   g.effects.clear();
   g.grenadeSys.clear();
   g.menu.hide();
@@ -115,6 +116,7 @@ export function swapToArena(g: Game) {
   const obstacles = addArenaPhysics(built.group, RAPIER, g.physics);
   setZone('arena', obstacles);
   g.enemies.changeZone();
+  g.allies.zoneChanged(); // los compañeros pasan contigo: al empezar la ronda, a tu lado a la salida del túnel
   SUN_DIR.set(ARENA_SUN.x, ARENA_SUN.y, ARENA_SUN.z).normalize();
   g.viewModel.setSun(SUN_DIR);
   g.world.setQuality(g.settings.data.quality);
@@ -193,6 +195,7 @@ export function testArenaCinematic(g: Game, shot: number) {
     g.input.touch?.reset();
     if (document.pointerLockElement) document.exitPointerLock();
     g.enemies.setShown(false);
+    g.allies.setShown(false);
     g.effects.clear();
     g.audio.start();
     g.audio.resume(); // en pausa el sonido está parado
@@ -227,6 +230,7 @@ export function testArenaCinematic(g: Game, shot: number) {
 /** Fin de la vista previa: se vuelve al menú en el que estabas, con la partida tal cual. */
 export function endArenaPreview(g: Game) {
   g.enemies.setShown(true);
+  g.allies.setShown(true);
   g.camera.fov = FOV_HIP;
   g.camera.updateProjectionMatrix();
   g.syncCamera(1);

@@ -99,6 +99,8 @@ export interface WaveEvents {
   onRoundCleared: (round: number) => void;
   /** Se ha completado la última ronda del cañón: hay que pasar a la arena y luego llamar a start(round). */
   onEnterArena?: (round: number) => void;
+  /** Empieza una ronda (para los clones compañeros: aparecen al empezar la partida y llega uno nuevo cada 4 rondas). */
+  onRoundStart?: (round: number) => void;
 }
 
 // Controla las rondas: aviso, aparición escalonada de droides y fin de ronda.
@@ -162,6 +164,7 @@ export class WaveManager {
       : '¡Vigila tu espalda!';
     if (currentZone() === 'arena') { const doors = this.pickDoors(); if (doors && this.round !== DROIDEKA_FROM) sub = doors; } // en la 7 (primera de la arena) manda el aviso de los droidekas
     this.ev.onBanner(`RONDA ${this.round}`, sub, INTRO_TIME);
+    this.ev.onRoundStart?.(this.round);
   }
 
   /**

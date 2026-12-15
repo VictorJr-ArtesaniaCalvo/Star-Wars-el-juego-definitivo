@@ -5,6 +5,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { EYE_CROUCH, EYE_STAND } from '../player/PlayerController';
 import { BLASTER } from '../weapons/Blaster';
 import { GRENADE } from '../weapons/Grenade';
+import { NOT_ALLIES } from '../allies/Ally';
 import type { Game } from './Game';
 
 const SPREAD_HIP = (1.6 * Math.PI) / 180; // desvío máximo de un disparo desde la cadera
@@ -36,14 +37,14 @@ export function throwGrenade(g: Game, from: THREE.Vector3 | null) {
   g.audio.grenadeThrow();
 }
 
-/** Explosión de área: daño a los droides (y a ti si estás cerca), menos si hay rocas o muros por medio. */
+/** Explosión de área: daño a los droides (y a ti si estás cerca), menos si hay rocas o muros por medio. A los compañeros, nada (sin fuego amigo). */
 export function explodeGrenade(g: Game, at: THREE.Vector3) {
   const R = GRENADE.radius;
   const origin = new THREE.Vector3(at.x, at.y + 0.25, at.z);
   // Solo cuentan las rocas y el terreno como pantalla (los droides no tapan la onda).
   const covered = (to: THREE.Vector3, dist: number) => {
     const dir = to.clone().sub(origin).normalize();
-    const hit = g.physics.castRay(new RAPIER.Ray(origin, dir), dist, true, undefined, undefined, undefined, g.localPlayer.body, (c) => !g.enemies.find(c.handle));
+    const hit = g.physics.castRay(new RAPIER.Ray(origin, dir), dist, true, undefined, NOT_ALLIES, undefined, g.localPlayer.body, (c) => !g.enemies.find(c.handle));
     return !!hit && hit.timeOfImpact < dist - 0.35;
   };
   const falloff = (d: number) => Math.max(0, 1 - d / R);
@@ -103,7 +104,8 @@ function eyePos(g: Game, out: THREE.Vector3) {
 export function shoot(g: Game) {
   const eye = eyePos(g, g.v1);
   const dir = aimDirection(g, g.v2);
-  const hit = g.physics.castRay(new RAPIER.Ray(eye, dir), BLASTER.range, true, undefined, undefined, undefined, g.localPlayer.body);
+  // los disparos atraviesan a los compañeros (sin fuego amigo)
+  const hit = g.physics.castRay(new RAPIER.Ray(eye, dir), BLASTER.range, true, undefined, NOT_ALLIES, undefined, g.localPlayer.body);
   const dist = hit ? hit.timeOfImpact : BLASTER.range;
   const end = g.v3.copy(eye).addScaledVector(dir, dist);
 
@@ -162,7 +164,7 @@ export function aimAssist(g: Game, inp: { yaw: number; pitch: number }, dt: numb
     const ang = Math.hypot(yawErr, pitchErr);
     if (ang >= best) continue;
     // ¿Hay algo en medio?
-    const hit = g.physics.castRay(new RAPIER.Ray(eye, to.divideScalar(dist)), dist, true, undefined, undefined, undefined, g.localPlayer.body);
+    const hit = g.physics.castRay(new RAPIER.Ray(eye, to.divideScalar(dist)), dist, true, undefined, NOT_ALLIES, undefined, g.localPlayer.body);
     if (hit && hit.collider.handle !== d.collider.handle) continue;
     best = ang; bestYaw = yawErr; bestPitch = pitchErr;
   }

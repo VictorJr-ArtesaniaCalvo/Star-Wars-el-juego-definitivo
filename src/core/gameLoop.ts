@@ -58,6 +58,7 @@ export function updatePlaying(g: Game, inp: FrameInput, dt: number) {
     g.localPlayer.step(cmd, TICK);
     if (g.localPlayer.didJump) { g.localPlayer.didJump = false; g.jumpBuffer = 0; cmd.jump = false; }
     g.enemies.update(TICK);
+    g.allies.step(TICK); // clones compañeros: te siguen y disparan
     g.droidVoices.update(TICK, g.enemies.droids, g.enemies.context, g.grenadeSys.positions()); // voces de los droides
     g.medkits.update(TICK, g.localPlayer.state.x, g.localPlayer.state.y, g.localPlayer.state.z, true, (heal) => {
       const pl = g.state.players[0];
@@ -92,6 +93,7 @@ export function updatePlaying(g: Game, inp: FrameInput, dt: number) {
   g.syncCamera(dt);
   g.audio.listener(g.camera.position.x, g.camera.position.y, g.camera.position.z, g.yaw, g.pitch);
   g.effects.update(dt);
+  g.allies.update(dt, g.camera); // sus animaciones y barras de vida
   g.world.tick(dt);
   g.audio.setWindLevel(g.world.gust);
   const gustHit = g.world.consumeGust(); // golpe de viento al empezar cada ráfaga
@@ -103,7 +105,7 @@ export function updatePlaying(g: Game, inp: FrameInput, dt: number) {
   g.dirty = true;
 }
 
-/** Dirección y distancia de cada droide vivo (para las marcas rojas de la brújula). */
+/** Dirección y distancia de cada droide vivo (marcas rojas de la brújula), de los kits (verdes) y de los compañeros (azules). */
 function compassMarkers(g: Game) {
   const p = g.localPlayer.state;
   const out: Array<{ bearing: number; dist: number; kind: string }> = [];
@@ -111,6 +113,11 @@ function compassMarkers(g: Game) {
     const dx = k.x - p.x, dz = k.z - p.z, dist = Math.hypot(dx, dz);
     if (dist > 140) continue;
     out.push({ bearing: (((-Math.atan2(-dx, -dz) * 180) / Math.PI) % 360 + 360) % 360, dist: Math.min(dist, 60), kind: 'medkit' });
+  }
+  for (const a of g.allies.positions()) {
+    const dx = a.x - p.x, dz = a.z - p.z, dist = Math.hypot(dx, dz);
+    if (dist > 140) continue;
+    out.push({ bearing: (((-Math.atan2(-dx, -dz) * 180) / Math.PI) % 360 + 360) % 360, dist, kind: 'ally' });
   }
   for (const d of g.enemies.droids) {
     if (!d.state.alive) continue;

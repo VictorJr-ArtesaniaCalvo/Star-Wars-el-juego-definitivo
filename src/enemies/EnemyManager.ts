@@ -24,6 +24,8 @@ export interface EnemyHooks {
   audio?: BrainContext['audio'];
   appear?: BrainContext['appear'];
   died?: BrainContext['died'];
+  allies?: BrainContext['allies'];
+  hurtAlly?: BrainContext['hurtAlly'];
 }
 
 // Lleva la cuenta de todos los droides y los crea desde una reserva.
@@ -56,6 +58,8 @@ export class EnemyManager {
       audio: hooks.audio,
       appear: hooks.appear,
       died: hooks.died,
+      allies: hooks.allies,
+      hurtAlly: hooks.hurtAlly,
     };
     const controller = physics.createCharacterController(0.02);
     controller.enableAutostep(0.3, 0.1, false);

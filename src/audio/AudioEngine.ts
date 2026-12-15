@@ -404,6 +404,15 @@ export class AudioEngine {
     h.rate(rnd(0.97, 1.04), sid);
     this.played[`clon-clip${i + 1}`] = (this.played[`clon-clip${i + 1}`] ?? 0) + 1;
   }
+  /** Disparo de un clon compañero, desde su posición (los mismos disparos que el tuyo, algo más bajos). De relleno: si ya suenan muchos, no suena. */
+  allyShot(x: number, y: number, z: number) {
+    if (!this.started || tooManySounds()) return;
+    const ok = this.clonClips.filter((c) => c.ok);
+    if (!ok.length) { this.play('blaster', 0.4 * MIX_COMBATE.companeros, rnd(0.95, 1.06), [x, y, z], 7); return; } // respaldo
+    const c = ok[Math.floor(Math.random() * ok.length)];
+    const sid = this.playAt(c, 0.42 * MIX_COMBATE.companeros, [x, y, z], 7, 'companero');
+    if (sid !== undefined) c.howl.rate(rnd(0.95, 1.05), sid);
+  }
   overheat() { this.play('overheat', 0.55 * MIX_COMBATE.calor); }
   ready() { this.play('ready', 0.35 * MIX_COMBATE.calor); }
   /** Recoger un kit médico: dos notas suaves ascendentes. */

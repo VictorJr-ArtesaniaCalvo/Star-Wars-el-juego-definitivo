@@ -63,6 +63,10 @@ el de cadera dispara sin acercar la vista (con el disparo más abierto), salvo q
 
 En la brújula, los B2 se marcan con un triángulo rojo más grande y los droidekas con uno azul.
 
+## Clones compañeros
+
+Empiezas con 2 soldados clon de fase I con el E-5; al empezar las rondas 5, 9, 13… llega uno nuevo si sois menos de 3. Tienen la mitad de vida (50) y hacen la mitad de daño que tú. Te siguen por detrás, se apartan si se te ponen delante del tiro, se agachan junto a las rocas y disparan al droide más cercano que vean. Los droides les disparan a ellos o a ti (al que tengan más cerca y a la vista). Tus disparos y granadas no les hacen daño. Llevan una barra de vida encima y salen como círculos azules en la brújula. En el menú de pruebas: «Clones compañeros invencibles» y «Ver a dónde van los compañeros y a quién apuntan».
+
 ## Kits médicos
 
 Los droides pueden soltar un kit médico al morir (B1 10 %, B2 35 %, droideka 75 %). Se recoge pasando por encima: B1 +15 de vida, B2 +18, droideka +28.

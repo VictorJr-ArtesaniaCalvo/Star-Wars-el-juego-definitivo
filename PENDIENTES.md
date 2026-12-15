@@ -34,6 +34,7 @@ Lista guardada el 2026-12-14 para ir desarrollándola **poco a poco, por partes 
 - ✅ Voces de los B1: ya están hechas (`src/audio/DroidVoices.ts`), confirmado por Víctor.
 
 ## Clones compañeros
+- ✅ (2026-12-15) Primera parte hecha: empiezas con 2 Soldados Clon Fase 1 con el E-5; cada 4 rondas (5, 9, 13…) llega uno gratis hasta 3; mitad de vida y daño; te siguen detrás sin taparte el tiro, se cubren y disparan; los droides les disparan; barra de vida y marca en la brújula. ⏳ Falta: reponer con puntos, botón de órdenes y que Víctor lo pruebe en el iPhone.
 - Aparecen dos al principio; si mueren, se reponen entre oleadas con puntos.
 - Tienen la mitad de vida y hacen la mitad de daño que el jugador.
 - Siguen al jugador con independencia parcial dentro de un rango (como los B1 en pelotón).

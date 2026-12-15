@@ -26,6 +26,7 @@ export const MIX_COMBATE = {
   lanzar: 1.5, // lanzar la granada (silbido)
   rebote: 1, // rebote de la granada
   kit: 1, // coger un kit médico
+  companeros: 1, // disparos de los clones compañeros
 };
 /** Cinemáticas (panel «MEZCLA: CINEMÁTICAS»). */
 export const MIX_CINE = {

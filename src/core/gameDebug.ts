@@ -169,6 +169,7 @@ export function debugSim(g: Game, seconds: number, crouch: boolean, moveX: numbe
   for (; n < Math.round(seconds / TICK) && g.mode === 'playing'; n++) {
     g.localPlayer.step(cmd, TICK);
     g.enemies.update(TICK);
+    g.allies.step(TICK);
     g.medkits.update(TICK, g.localPlayer.state.x, g.localPlayer.state.y, g.localPlayer.state.z, true, (heal) => {
       const pl = g.state.players[0];
       pl.health = Math.min(100, pl.health + heal);
@@ -190,5 +191,5 @@ export function debugKillAll(g: Game) {
 
 /** Solo para pruebas automáticas: el estado del juego de un vistazo. */
 export function debugState(g: Game) {
-  return { cine: g.activeCine === 'arena' ? g.cine2?.debug() : g.cine?.debug(), kits: g.medkits.list().length, audio: { jugados: g.audio.played, estadisticas: g.audio.stats }, arma: g.viewModel?.grenadeBusy ? 'granada' : 'blaster', grenades: g.state.players[0].grenades, grenadesInFlight: g.grenadeSys?.inFlight ?? 0, shake: g.shake, ads: g.ads, adsToggled: g.adsToggled, fov: g.camera.fov, round: g.waves?.round, phase: g.waves?.phase, remaining: g.waves?.remaining, kills: g.state.kills, health: g.state.players[0].health, testMode: g.testMode, heat: g.blaster.heat, locked: g.blaster.locked, shots: g.shots, hits: g.hits, enemies: g.state.enemies.map((e) => ({ ...e })), mode: g.mode, player: { ...g.localPlayer.state }, eye: g.eye, gamepad: g.input.gamepadActive };
+  return { cine: g.activeCine === 'arena' ? g.cine2?.debug() : g.cine?.debug(), kits: g.medkits.list().length, audio: { jugados: g.audio.played, estadisticas: g.audio.stats }, arma: g.viewModel?.grenadeBusy ? 'granada' : 'blaster', grenades: g.state.players[0].grenades, grenadesInFlight: g.grenadeSys?.inFlight ?? 0, shake: g.shake, ads: g.ads, adsToggled: g.adsToggled, fov: g.camera.fov, round: g.waves?.round, phase: g.waves?.phase, remaining: g.waves?.remaining, kills: g.state.kills, health: g.state.players[0].health, testMode: g.testMode, heat: g.blaster.heat, locked: g.blaster.locked, shots: g.shots, hits: g.hits, enemies: g.state.enemies.map((e) => ({ ...e })), allies: g.allies?.debug(), mode: g.mode, player: { ...g.localPlayer.state }, eye: g.eye, gamepad: g.input.gamepadActive };
 }

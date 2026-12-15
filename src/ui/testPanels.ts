@@ -40,7 +40,7 @@ export function createTestPanels(d: PanelDeps) {
         campos: [['blaster', 'Tu bláster', 0, 3, 0.05], ['calor', 'Sobrecalentamiento del bláster', 0, 3, 0.05], ['droides', 'Disparos de B1 y B2', 0, 3, 0.05],
           ['droideka', 'Disparos de droidekas', 0, 3, 0.05], ['cargarArma', '«Cargar el arma» de los B1', 0, 3, 0.05], ['granadaPitido', 'Pitido del detonador', 0, 3, 0.05],
           ['explosion', 'Explosión de la granada', 0, 3, 0.05], ['lanzar', 'Lanzar la granada', 0, 3, 0.05], ['rebote', 'Rebote de la granada', 0, 3, 0.05],
-          ['kit', 'Coger un kit médico', 0, 3, 0.05]],
+          ['kit', 'Coger un kit médico', 0, 3, 0.05], ['companeros', 'Disparos de los clones compañeros', 0, 3, 0.05]],
         pruebas: [['Bláster', () => { audio.resume(); audio.start(); audio.playerShot(); }], ['Explosión', () => { audio.resume(); audio.start(); const c = d.camera.position; audio.grenadeExplosion(c.x, c.y, c.z - 8); }]],
       }),
       cine: new ValuesTuner({

@@ -46,7 +46,7 @@ export class Compass {
     band.addColorStop(0.5, 'rgba(20,60,110,0.28)');
     band.addColorStop(1, 'rgba(20,60,110,0)');
     ctx.fillStyle = band;
-    ctx.fillRect(0, 9, w, 24);
+    ctx.fillRect(0, 15, w, 24);
 
     // Sombra suave para que se lea sobre el cielo claro
     ctx.shadowColor = 'rgba(0,10,30,0.7)';
@@ -66,30 +66,31 @@ export class Compass {
       ctx.strokeStyle = `rgba(120,200,255,${0.75 * a})`;
       ctx.lineWidth = big ? 1.6 : 1;
       ctx.beginPath();
-      ctx.moveTo(x, 33);
-      ctx.lineTo(x, 33 - (big ? 8 : 4.5));
+      ctx.moveTo(x, 39);
+      ctx.lineTo(x, 39 - (big ? 8 : 4.5));
       ctx.stroke();
       if (letter) {
         ctx.font = `bold ${letter.length > 1 ? 14 : 17}px sans-serif`;
         ctx.fillStyle = n === 0 ? `rgba(210,238,255,${a})` : `rgba(130,205,255,${a})`;
-        ctx.fillText(letter, x, 16);
+        ctx.fillText(letter, x, 22);
       } else if (n % 15 === 0 && n % 45 !== 0) {
         ctx.font = '11px sans-serif';
         ctx.fillStyle = `rgba(130,205,255,${0.8 * a})`;
-        ctx.fillText(String(n), x, 16);
+        ctx.fillText(String(n), x, 22);
       }
     }
     // Marca central
     ctx.fillStyle = 'rgba(190,230,255,0.95)';
     ctx.beginPath();
-    ctx.moveTo(w / 2 - 5, 1);
-    ctx.lineTo(w / 2 + 5, 1);
-    ctx.lineTo(w / 2, 8);
+    ctx.moveTo(w / 2 - 4, 10);
+    ctx.lineTo(w / 2 + 4, 10);
+    ctx.lineTo(w / 2, 15);
     ctx.closePath();
     ctx.fill();
-    ctx.font = '10px sans-serif';
-    ctx.fillStyle = 'rgba(150,215,255,0.85)';
-    ctx.fillText(String(Math.round(heading) % 360).padStart(3, '0') + '°', w / 2, 53);
+    // grados arriba del todo, sobre la marca central (antes iban abajo y quedaban cortados; Víctor)
+    ctx.font = 'bold 10px sans-serif';
+    ctx.fillStyle = 'rgba(170,225,255,0.95)';
+    ctx.fillText(String(Math.round(heading) % 360).padStart(3, '0') + '°', w / 2, 5);
 
     // Droides: triángulos rojos en su dirección (más intensos cuanto más cerca).
     // Los que quedan fuera de la vista se señalan con una flecha en el borde, hacia el lado por el que girar.
@@ -99,16 +100,25 @@ export class Compass {
       const a = 0.45 + 0.55 * Math.max(0, Math.min(1, 1 - m.dist / 140));
       if (Math.abs(delta) <= SPAN / 2) {
         const x = w / 2 + (delta / SPAN) * w;
+        if (m.kind === 'ally') {
+          // compañeros: un círculo azul claro
+          ctx.fillStyle = `rgba(120,210,255,${Math.min(1, a + 0.3)})`;
+          ctx.beginPath();
+          ctx.arc(x, 47, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
         // B2: más grandes · droidekas: azules (llevan escudo)
         const s = (m.dist < 25 ? 5.5 : 4.2) * (m.kind === 'b2' ? 1.35 : 1);
         ctx.fillStyle = m.kind === 'medkit' ? `rgba(90,255,140,${Math.min(1, a + 0.3)})` : m.kind === 'droideka' ? `rgba(110,200,255,${a})` : `rgba(255,86,66,${a})`;
         ctx.beginPath();
-        ctx.moveTo(x - s, 48);
-        ctx.lineTo(x + s, 48);
-        ctx.lineTo(x, 48 - s * 1.6);
+        ctx.moveTo(x - s, 51);
+        ctx.lineTo(x + s, 51);
+        ctx.lineTo(x, 51 - s * 1.6);
         ctx.closePath();
         ctx.fill();
-      } else if (delta > 0) nearR = Math.min(nearR, m.dist);
+      } else if (m.kind === 'ally') continue; // los compañeros fuera de la vista no llevan flecha (las flechas avisan de droides)
+      else if (delta > 0) nearR = Math.min(nearR, m.dist);
       else nearL = Math.min(nearL, m.dist);
     }
     for (const [near, side] of [[nearL, -1], [nearR, 1]] as const) {
@@ -116,9 +126,9 @@ export class Compass {
       const x = side < 0 ? 9 : w - 9;
       ctx.fillStyle = `rgba(255,86,66,${0.5 + 0.5 * Math.max(0, Math.min(1, 1 - near / 140))})`;
       ctx.beginPath();
-      ctx.moveTo(x + side * 6, 43);
-      ctx.lineTo(x - side * 3, 37);
-      ctx.lineTo(x - side * 3, 49);
+      ctx.moveTo(x + side * 6, 45);
+      ctx.lineTo(x - side * 3, 39);
+      ctx.lineTo(x - side * 3, 51);
       ctx.closePath();
       ctx.fill();
     }
