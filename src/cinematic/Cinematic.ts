@@ -7,6 +7,8 @@ import type { Effects } from '../weapons/Effects';
 import { B1Walkers, buildCloneLegs, buildFlyingLaat, buildShipTroopers, Commando, CommandoModel, playerTrooper } from './actors';
 import { commandoModelReady } from '../player/commandoModel';
 import { getClip } from '../anim/mixamo';
+import { laatPeak } from '../audio/CineSounds';
+import { arrivalAt, closestPass } from './cineArrival';
 import { COMANDO, DROIDES, ESTATURA, PIERNAS, SALIDA, TOMAS, VUELO, type Actor, type Camara, type Evento, type Postura, type Punto, type Toma, type Vista } from './script';
 
 // Reproductor de la cinemática inicial: sigue el guion (script.ts) segundo a segundo.
@@ -46,6 +48,9 @@ export class Cinematic {
   private subs: Sub[] = [];
   private subShown = -1;
   private impulse = 0;
+  /** Toma 1B: el sonido grabado de la pasada ya suena; la distancia anterior de la nave (para el cambio de tono). */
+  private flybyOn = false;
+  private lastShipDist = -1;
   private skipT = -1;
   private held = false;
   private fire: { until: number; every: number; next: number } | null = null;
@@ -146,6 +151,8 @@ export class Cinematic {
     this.shot = -1;
     this.skipT = -1;
     this.impulse = 0;
+    this.flybyOn = false;
+    this.lastShipDist = -1;
     this.fire = null;
     this.subs = [];
     this.subShown = -1;
@@ -232,6 +239,11 @@ export class Cinematic {
   private enterShot(i: number) {
     const s = TOMAS[i];
     this.shot = i;
+    if (!s.llegada && this.flybyOn) { // acaba la llegada: su sonido se apaga (empieza el de dentro de la nave)
+      this.flybyOn = false;
+      this.lastShipDist = -1;
+      if (this.sounds.hasFlyby()) this.sounds.stopFlyby(0.6); else this.sounds.stopEngine(0.4);
+    }
     if (s.cabina !== undefined) this.sounds.setInterior(s.cabina, 0.4);
     const fog = this.d.scene.fog as THREE.Fog;
     if (this.savedFog) { fog.near = this.savedFog.near; fog.far = this.savedFog.far; this.savedFog = null; }
@@ -245,10 +257,25 @@ export class Cinematic {
   // ---------- Cámara ----------
   private ground(p: Punto, out: THREE.Vector3) { return out.set(p[0], terrainHeight(p[0], p[2]) + p[1], p[2]); }
 
-  /** Coloca la cañonera en vuelo `ft` segundos después de empezar su pasada (tomas 2A y 2B seguidas). */
-  private placeShip(ft: number) {
+  /**
+   * Metros recorridos (en segundos a la velocidad de `VUELO`) a los `ft` segundos de la pasada: cada toma con la cámara en la nave
+   * va a su `velocidad` (la 2B, un 10 % más rápida).
+   */
+  private flightRun(ft: number) {
+    let run = 0;
+    TOMAS.forEach((s, i) => {
+      if (s.camara?.tipo !== 'canonera') return;
+      const a = this.starts[i] - this.flightStart, b = a + s.duracion;
+      const end = i === TOMAS.length - 1 ? Infinity : b;
+      run += Math.max(0, Math.min(ft, end) - Math.max(0, a)) * (s.velocidad ?? 1);
+    });
+    return run;
+  }
+
+  /** Coloca la cañonera en vuelo `ft` segundos después de empezar su pasada (tomas 2A y 2B seguidas), ladeada `alabeo` grados. */
+  private placeShip(ft: number, alabeo = VUELO.alabeo) {
     const V = VUELO;
-    const k = ft / V.duracion;
+    const k = this.flightRun(ft) / V.duracion;
     const dir = this.v2.set(V.fin[0] - V.inicio[0], 0, V.fin[1] - V.inicio[1]);
     const cy = terrainHeight(COMANDO.x, COMANDO.z) + V.altura;
     const pos = this.v1.set(V.inicio[0] + dir.x * k, cy + Math.sin(ft * 1.1) * 0.3, V.inicio[1] + dir.z * k);
@@ -257,11 +284,48 @@ export class Cinematic {
     const Y = new THREE.Vector3().crossVectors(Z, X);
     this.m.makeBasis(X, Y, Z);
     this.q.setFromRotationMatrix(this.m);
-    const roll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-V.alabeo) + Math.sin(ft * 0.8) * 0.02);
+    const roll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(-alabeo) + Math.sin(ft * 0.8) * 0.02);
     this.q.multiply(roll);
     this.ship!.position.copy(pos);
     this.ship!.quaternion.copy(this.q);
     this.ship!.updateMatrixWorld(true);
+  }
+
+  /**
+   * Toma 1B: la cañonera sale de detrás de la cámara, pasa por encima (la cámara tiembla y suena la pasada grabada, con lo más
+   * fuerte justo encima, de un lado a otro y con cambio de tono) y baja virando hacia la entrada del cañón.
+   */
+  private flyArrival(u: number, dt: number) {
+    const base = terrainHeight(COMANDO.x, COMANDO.z), ship = this.ship!, cam = this.d.camera;
+    const a = arrivalAt(u, base);
+    ship.visible = !!a;
+    if (!a) return;
+    const X = a.dir, Z = this.v2.crossVectors(X, this.up).normalize(), Y = new THREE.Vector3().crossVectors(Z, X);
+    this.q.setFromRotationMatrix(this.m.makeBasis(X, Y, Z)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a.roll));
+    ship.position.copy(a.pos);
+    ship.quaternion.copy(this.q);
+    ship.updateMatrixWorld(true);
+    // la cámara tiembla al pasar por encima
+    const near = cam.position.distanceTo(a.pos);
+    this.impulse = Math.max(this.impulse, 0.45 * clamp01(1 - (near - 10) / 28));
+    // sonido: la pasada grabada (o, si no cargó, el motor generado según la distancia)
+    if (this.sounds.hasFlyby()) {
+      if (!this.flybyOn) {
+        this.flybyOn = true;
+        const pass = closestPass(cam.position, base);
+        this.sounds.startFlyby(laatPeak() - (pass.at - u), 1);
+      }
+      const rel = a.pos.clone().sub(cam.position);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+      const pan = Math.max(-0.9, Math.min(0.9, (rel.dot(right) / Math.max(1, rel.length())) * 2.2));
+      const v = this.lastShipDist < 0 || dt <= 0 ? 0 : (near - this.lastShipDist) / dt;
+      this.sounds.steerFlyby(pan, Math.max(0.9, Math.min(1.1, 1 - v / 220)));
+    } else {
+      if (!this.flybyOn) { this.flybyOn = true; this.sounds.startEngine(); }
+      const v = this.lastShipDist < 0 || dt <= 0 ? 0 : (near - this.lastShipDist) / dt;
+      this.sounds.setEngine(Math.min(1, Math.pow(26 / Math.max(6, near), 1.3)), Math.max(0.78, Math.min(1.3, 1 - v / 90)));
+    }
+    this.lastShipDist = near;
   }
 
   /** Segundos desde que empezó la pasada de la cañonera (la primera toma con la cámara en la nave). */
@@ -274,9 +338,11 @@ export class Cinematic {
     cam.up.set(0, 1, 0);
     if (c.tipo === 'recorrido') {
       const e = c.suave === false ? k : smooth(k);
-      const a = this.ground(c.desde.pos, this.v1), b = this.ground(c.hasta.pos, this.v2);
+      const crater = terrainHeight(COMANDO.x, COMANDO.z);
+      const G = (p: Punto, out: THREE.Vector3) => (c.sobreCrater ? out.set(p[0], crater + p[1], p[2]) : this.ground(p, out));
+      const a = G(c.desde.pos, this.v1), b = G(c.hasta.pos, this.v2);
       cam.position.lerpVectors(a, b, e);
-      const la = this.ground(c.desde.mira, new THREE.Vector3()), lb = this.ground(c.hasta.mira, new THREE.Vector3());
+      const la = G(c.desde.mira, new THREE.Vector3()), lb = G(c.hasta.mira, new THREE.Vector3());
       cam.lookAt(la.lerp(lb, e));
     } else if (c.tipo === 'orbita') {
       const e = 0.6 * k + 0.4 * smooth(k);
@@ -286,7 +352,7 @@ export class Cinematic {
       cam.position.set(x, terrainHeight(x, z) + c.altura, z);
       cam.lookAt(this.ground(c.centro, this.v2));
     } else {
-      this.placeShip(Math.max(0, this.starts[TOMAS.indexOf(s)] + u - this.flightStart));
+      this.placeShip(Math.max(0, this.starts[TOMAS.indexOf(s)] + u - this.flightStart), s.alabeo);
       const e = smooth(k);
       const lv = (v: Vista, out: THREE.Vector3, which: 'pos' | 'mira') => out.set(...v[which]);
       const p = lv(c.desde, this.v1, 'pos').lerp(lv(c.hasta, new THREE.Vector3(), 'pos'), e).applyMatrix4(this.ship!.matrixWorld);
@@ -358,6 +424,7 @@ export class Cinematic {
       if (view !== s) { this.enterShotView(view); }
       this.placeCamera(view, view === s ? u : 0);
     }
+    if (s.llegada) this.flyArrival(u, dt);
     this.legs?.sway(this.t, this.flightTime());
     if (s.actores?.includes('droides')) this.droids!.update(u);
     this.updatePose(s, u);

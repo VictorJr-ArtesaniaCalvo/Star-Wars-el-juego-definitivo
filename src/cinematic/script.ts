@@ -18,8 +18,8 @@ export type Punto = [number, number, number];
 export interface Vista { pos: Punto; mira: Punto }
 
 export type Camara =
-  /** La cámara va de una vista a otra (con arranque y frenada suaves). */
-  | { tipo: 'recorrido'; desde: Vista; hasta: Vista; suave?: boolean }
+  /** La cámara va de una vista a otra (con arranque y frenada suaves). `sobreCrater`: alturas desde el suelo del cráter (no del punto). */
+  | { tipo: 'recorrido'; desde: Vista; hasta: Vista; suave?: boolean; sobreCrater?: boolean }
   /** La cámara gira alrededor de un punto. Ángulos en grados (0 = al este, 90 = al sur). */
   | { tipo: 'orbita'; centro: Punto; radio: number; altura: number; giroDesde: number; giroHasta: number; radioHasta?: number }
   /** La cámara va dentro de la cañonera en vuelo (posiciones dentro de la nave). */
@@ -74,6 +74,12 @@ export interface Toma {
   posturas?: Postura[];
   /** Ruido grabado del interior de la cañonera: 0 = desde fuera (más lejano y con viento) · 1 = desde dentro (más presente). */
   cabina?: number;
+  /** Tomas con la cámara en la cañonera en vuelo: inclinación lateral de la nave en esta toma (grados; si no, la de `VUELO`). */
+  alabeo?: number;
+  /** Tomas con la cámara en la cañonera en vuelo: velocidad de la nave en esta toma (1 = la de `VUELO`). */
+  velocidad?: number;
+  /** La cañonera llega volando desde detrás de la cámara (toma 1B, ver `LLEGADA`). */
+  llegada?: boolean;
 }
 
 // ---------- Lugares fijos ----------
@@ -98,6 +104,22 @@ export const VUELO = {
   alabeo: 5,
 };
 
+/**
+ * Llegada de la cañonera (toma 1B, Víctor 2026-12-15): con la cámara en lo alto, al sur del cañón, la nave sale rápida de detrás
+ * de la cámara, pasa unos 6 m por encima (la cámara tiembla), entra en la imagen por arriba y baja en picado virando hacia el
+ * cañón (luego sigue la toma 2A). `curva`: puntos por los que pasa, [x, altura sobre el suelo del cráter, z].
+ */
+export const LLEGADA = {
+  curva: [[9, 84, 215], [13, 79.5, 131], [18, 46, 96], [20, 26, 58]] as Punto[],
+  /** Segundo de la toma en que sale y cuánto tarda en recorrer la curva (unos 177 m: sale a ~60 m/s y frena). */
+  empieza: 0.2,
+  dura: 4.8,
+  /** Velocidad al final, como parte de la media (0,3 ≈ 12 m/s, la de la toma 2A). */
+  final: 0.3,
+  /** Inclinación lateral (grados) en lo más fuerte del viraje. */
+  alabeo: 22,
+};
+
 /** Dónde están de pie los dos soldados (clon normal y, a su derecha, el comando) junto a la puerta abierta (dentro de la nave, en metros; el suelo de la bahía está a ‑3,35). `separacion`: entre uno y otro. */
 export const PIERNAS = { x: 0.81, suelo: -3.35, z: -0.68, separacion: 1.75 }; // cada uno con un asa del techo delante (x 0,96 y 2,41)
 
@@ -120,10 +142,26 @@ export const TOMAS: Toma[] = [
     ],
   },
   {
+    nombre: '1B · El cañón desde lo alto: llega la cañonera',
+    duracion: 5.2,
+    fundidoEntrada: 0.7,
+    llegada: true,
+    actores: ['canonera', 'piernas'],
+    // en lo alto, al sur del cañón, mirando al norte con 40° hacia abajo (50° desde la vertical): se ve el cañón y al fondo el humo
+    camara: {
+      tipo: 'recorrido',
+      sobreCrater: true,
+      desde: { pos: [14, 73.5, 130], mira: [14, 9.4, 53.5] },
+      hasta: { pos: [14, 72.5, 127], mira: [14, 8.4, 50.5] },
+      suave: false,
+    },
+    angulo: 55,
+    temblor: 0.05,
+  },
+  {
     nombre: '2A · La cañonera en vuelo, desde fuera',
     duracion: 4.2, // la voz del soldado (3,3 s) entera + medio segundo (antes 4)
     cabina: 0,
-    fundidoEntrada: 0.7,
     actores: ['canonera', 'piernas'], // 'piernas' = los dos soldados de la puerta (clon normal y comando)
     camara: {
       tipo: 'canonera',
@@ -144,12 +182,14 @@ export const TOMAS: Toma[] = [
     nombre: '2B · Desde dentro, mirando a la cañonera estrellada',
     duracion: 7, // la voz del comandante (5,2 s) ya cabe con margen: no cambia
     cabina: 1,
+    alabeo: 15, // la nave va ladeada hacia dentro del cañón, como girando (Víctor; antes 5 como en 2A)
+    velocidad: 1.1, // un 10 % más rápida que en 2A (Víctor)
     actores: ['canonera', 'piernas'],
     camara: {
       tipo: 'canonera',
-      // por encima de los hombros de los dos soldados, mirando abajo a nuestra cañonera estrellada
-      desde: { pos: [1.75, -1.2, 1.15], mira: [5.5, -6.8, -6.6] },
-      hasta: { pos: [1.6, -1.25, 1.05], mira: [2.4, -7.2, -7.6] },
+      // por encima de los hombros de los dos soldados, mirando abajo a nuestra cañonera estrellada (30 cm más cerca de ellos que antes: se ve menos el interior)
+      desde: { pos: [1.75, -1.25, 0.85], mira: [5.5, -6.8, -6.6] },
+      hasta: { pos: [1.6, -1.3, 0.75], mira: [2.4, -7.2, -7.6] },
     },
     angulo: 64,
     temblor: 0.35,
