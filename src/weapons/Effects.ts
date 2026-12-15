@@ -116,6 +116,9 @@ export class Effects {
   // Marcas de quemado que dejan las explosiones en el suelo (se desvanecen solas)
   private scorches: Array<{ mesh: THREE.Mesh; life: number }> = [];
 
+  /** Para la caja negra: rayos en vuelo, explosiones y marcas de quemado que hay ahora mismo. */
+  get activeCount() { return this.bolts.length + this.enemyBolts.length + this.blasts.length + this.scorches.length; }
+
   constructor(scene: THREE.Scene) {
     const dot = dotTexture();
     this.sparks = new ParticlePool(scene, 120, 0.22, [1, 0.62, 0.2], 9, 0.6, true, dot);

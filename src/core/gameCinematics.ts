@@ -50,6 +50,7 @@ export function beginCinematic(g: Game, shot: number) {
   g.audio.start(); // tras el toque en JUGAR: iOS ya deja sonar
   g.audio.startMusic();
   g.activeCine = 'intro';
+  g.diag.event('Cinemática inicial');
   ensureLaatInterior(); // por si se soltó al acabar una cinemática anterior
   g.cine.start(shot);
   g.dirty = true;

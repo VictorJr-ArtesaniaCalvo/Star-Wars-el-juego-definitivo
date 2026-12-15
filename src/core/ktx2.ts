@@ -109,22 +109,27 @@ export const glbTextureReload = (url: string, index: number): Reload => async ()
 /**
  * Tras vaciar Safari la memoria del dibujo: vuelve a cargar las copias soltadas (antes de que el juego dibuje nada), para que
  * las texturas se puedan subir otra vez. Devuelve cuántas se han recuperado.
+ * RECUPERACIÓN SUAVE (Víctor, 2026-12-15): de una en una, y cada una se sube en el acto a la tarjeta gráfica (lo que suelta
+ * su copia otra vez) antes de cargar la siguiente, con un respiro entre medias. Antes se cargaban todas a la vez y, justo cuando
+ * el iPhone iba peor de memoria, se juntaban todas las copias.
  */
-export async function restoreFreedTextures(): Promise<number> {
+export async function restoreFreedTextures(renderer: THREE.WebGLRenderer): Promise<number> {
   const list = [...freed];
   let ok = 0;
-  await Promise.all(list.map(async ([t, reload]) => {
+  for (const [t, reload] of list) {
     try {
       const fresh = (await reload()) as THREE.CompressedTexture;
       t.mipmaps = fresh.mipmaps;
       freed.delete(t);
-      arm(t, reload); // al volver a subirla, se suelta otra vez
+      arm(t, reload); // al subirla se suelta otra vez
       t.needsUpdate = true;
+      renderer.initTexture(t); // se sube ya (y se suelta la copia)
       ok++;
     } catch (e) {
       console.warn('No se pudo recuperar una textura comprimida.', e);
     }
-  }));
+    await new Promise((r) => window.setTimeout(r, 0)); // un respiro entre una y otra
+  }
   reparsed.clear();
   return ok;
 }

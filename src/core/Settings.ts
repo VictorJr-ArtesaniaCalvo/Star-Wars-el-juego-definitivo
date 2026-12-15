@@ -47,6 +47,8 @@ const DEFAULTS: SettingsData = {
 export class Settings {
   data: SettingsData = { ...DEFAULTS };
   private listeners: Array<(d: SettingsData) => void> = [];
+  /** La calidad elegida, mientras se usa otra más baja solo durante esta apertura del juego (ver `lowerQualityForSession`). */
+  private keptQuality: SettingsData['quality'] | null = null;
 
   constructor() {
     try {
@@ -60,12 +62,23 @@ export class Settings {
   }
 
   set(patch: Partial<SettingsData>) {
+    if (patch.quality) this.keptQuality = null; // el jugador elige calidad: manda la suya
     this.data = { ...this.data, ...patch };
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.data));
+      localStorage.setItem(KEY, JSON.stringify(this.keptQuality ? { ...this.data, quality: this.keptQuality } : this.data));
     } catch {
       /* ignorar */
     }
+    for (const l of this.listeners) l(this.data);
+  }
+
+  /**
+   * Usa otra calidad solo hasta que se cierre el juego (no se guarda: la próxima vez vuelve la elegida). La usa la recuperación
+   * cuando el iPhone se queda sin memoria para dibujar (Alta → Media).
+   */
+  lowerQualityForSession(q: SettingsData['quality']) {
+    if (!this.keptQuality) this.keptQuality = this.data.quality;
+    this.data = { ...this.data, quality: q };
     for (const l of this.listeners) l(this.data);
   }
 

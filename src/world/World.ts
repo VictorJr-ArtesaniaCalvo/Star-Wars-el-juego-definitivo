@@ -139,6 +139,10 @@ export class World {
       this.sun.shadow.map?.dispose();
       (this.sun.shadow as unknown as { map: unknown }).map = null;
     }
+    if (!cfg.shadows && this.sun.shadow.map) { // sin sombras: su imagen se borra de la tarjeta gráfica (se rehace si vuelven)
+      this.sun.shadow.map.dispose();
+      (this.sun.shadow as unknown as { map: unknown }).map = null;
+    }
     this.air.setQuality(q, cfg.viewDistance); // niebla del desierto, polvo y ráfagas
     if (this.canyon) {
       this.crashFx?.setQuality(q);

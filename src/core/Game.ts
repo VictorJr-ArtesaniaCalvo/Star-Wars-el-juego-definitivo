@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { initKtx2, restoreFreedTextures, uploadCompressedTextures } from './ktx2';
+import { initKtx2, uploadCompressedTextures } from './ktx2';
+import { setupGpuRecovery } from './gpuRecovery';
 import { loadB1Model } from '../enemies/B1Rig';
 import { loadB2Model } from '../enemies/B2Rig';
 import { loadDekaModel } from '../enemies/DroidekaRig';
@@ -132,7 +133,7 @@ export class Game {
   private builtWallDetail = true; // con qué forma de paredes se construyó el escenario (baja = recta)
   private lastQuality: Quality | null = null;
   dirty = true; // hay que volver a dibujar aunque esté en pausa
-  private gpuLost = false; // Safari ha vaciado la memoria del dibujo (el juego espera quieto)
+  gpuLost = false; // Safari ha vaciado la memoria del dibujo (el juego espera quieto; gpuRecovery.ts)
   /** Solo para pruebas: la maqueta de la entrada de la cueva (`debugCave`). */
   caveMock: THREE.Group | null = null;
 
@@ -142,15 +143,7 @@ export class Game {
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // bordes suaves en las sombras (Alta; esta versión de Three.js ya usaba esta aunque se pidiera la «Soft»)
     initKtx2(this.renderer, import.meta.env.BASE_URL); // texturas comprimidas (antes de cargar nada)
     setChosenTrooper(this.settings.data.character === 'clone' ? 'clone' : 'commando'); // mi personaje (EQUIPO › PERSONAJE)
-    // En el iPhone, si falta memoria gráfica, Safari puede vaciar la memoria del dibujo («contexto perdido»). Mientras tanto la
-    // imagen se queda quieta: el juego se para sin menú (nadie se mueve ni te dispara; la cinemática espera) y, cuando Safari la
-    // devuelve, se vuelven a subir todas las texturas y materiales (para que nada se quede negro) y todo sigue solo.
-    canvas.addEventListener('webglcontextlost', () => {
-      console.warn('Memoria del dibujo perdida (Safari): el juego espera.');
-      this.gpuLost = true;
-      if (this.mode === 'cinematic') (this.activeCine === 'arena' ? this.cine2 : this.cine).hold(true);
-    });
-    canvas.addEventListener('webglcontextrestored', () => this.refreshGpu());
+    setupGpuRecovery(this, canvas); // si Safari vacía la memoria del dibujo: el juego espera y se recupera solo (gpuRecovery.ts)
     this.camera.rotation.order = 'YXZ';
 
     this.input = new InputManager(canvas, document.getElementById('touch')!);
@@ -177,6 +170,7 @@ export class Game {
       scene: this.scene, renderer: this.renderer, hud: () => this.hud, mode: () => this.mode, zone: () => currentZone(),
       round: () => this.waves?.round ?? 0, phase: () => this.waves?.phase ?? '', quality: () => this.settings.data.quality,
       character: () => this.settings.data.character, droidsAlive: () => this.enemies?.aliveCount() ?? 0,
+      alliesAlive: () => this.allies?.alive ?? 0, effects: () => this.effects?.activeCount ?? 0,
     }, __BUILD__);
     this.gameOver = new GameOver(() => this.startRun(), () => this.quitToMenu());
 
@@ -254,7 +248,7 @@ export class Game {
     });
     this.waves = new WaveManager(this.enemies, {
       onEnterArena: (round) => this.arenaReached(round),
-      onRoundStart: (round) => this.allies.roundStart(round),
+      onRoundStart: (round) => { this.diag.event(`Empieza la ronda ${round}`); this.allies.roundStart(round); },
       onBanner: (title, sub, sec) => this.hud.showBanner(title, sub, sec),
       onRoundCleared: () => {
         const p = this.state.players[0];
@@ -443,11 +437,13 @@ export class Game {
     const round = this.waves.round;
     const record = !this.testMode && round > this.settings.data.best;
     if (record) this.settings.set({ best: round });
+    this.diag.event('Partida perdida');
     this.gameOver.show(round, this.state.kills, this.settings.data.best, record, this.testMode);
   }
 
   resume() {
     if (this.mode === 'playing') return;
+    this.diag.event('Juego en marcha');
     this.mode = 'playing';
     this.audio.start(); // tras un toque del jugador: iOS no deja sonar antes
     this.audio.startMusic();
@@ -457,32 +453,11 @@ export class Game {
     if (!this.input.hasTouch && !this.handTunerOpen) this.lockPointer();
   }
 
-  /** Tras recuperar la memoria del dibujo: todas las texturas y materiales se vuelven a preparar y subir. */
-  private refreshGpu() {
-    // primero se recuperan las texturas comprimidas cuya copia se había soltado (si no, se subirían vacías)
-    void restoreFreedTextures().then((k) => this.refreshGpuNow(k));
-  }
-
-  private refreshGpuNow(recovered: number) {
-    let n = 0;
-    const seen = new Set<THREE.Texture>();
-    for (const sc of [this.scene, this.viewModel?.scene]) sc?.traverse((o) => {
-      const mats = (o as THREE.Mesh).material;
-      for (const m of (Array.isArray(mats) ? mats : mats ? [mats] : []) as THREE.Material[]) {
-        m.needsUpdate = true;
-        for (const v of Object.values(m)) if (v instanceof THREE.Texture && !seen.has(v)) { seen.add(v); v.needsUpdate = true; n++; }
-      }
-    });
-    console.info(`Memoria del dibujo recuperada: ${n} texturas vueltas a subir (${recovered} comprimidas recargadas).`);
-    this.dirty = true;
-    this.gpuLost = false; // la partida sigue sola
-    if (this.mode === 'cinematic' && !document.hidden) (this.activeCine === 'arena' ? this.cine2 : this.cine).hold(false); // y la cinemática
-  }
-
   private pause() {
     if (this.mode === 'cinematic') { (this.activeCine === 'arena' ? this.cine2 : this.cine).hold(true); this.audio.suspend(); return; }
     if (this.mode === 'transition') return;
     if (this.mode !== 'playing') return;
+    this.diag.event('Pausa');
     this.mode = 'paused';
     this.audio.suspend();
     this.input.touch?.reset();
@@ -493,9 +468,10 @@ export class Game {
 
   private frame(t: number) {
     requestAnimationFrame((n) => this.frame(n));
-    const dt = Math.min(0.1, (t - this.last) / 1000 || 0);
+    const raw = t - this.last; // ms de esta imagen (sin recortar: para ver los tirones en la caja negra)
+    const dt = Math.min(0.1, raw / 1000 || 0);
     this.last = t;
-    this.diag.update(dt, this.mode === 'playing', this.settings.data.showStats);
+    this.diag.update(dt, this.mode === 'playing', this.settings.data.showStats, raw);
     if (this.gpuLost) return; // Safari ha vaciado la memoria del dibujo: todo espera quieto hasta que la devuelva
 
     const inp = this.input.poll(dt, this.settings.data.sensitivity);

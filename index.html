@@ -219,12 +219,15 @@
     </nav>
     <div id="equipCenter">
       <h1 id="equipTitle" class="screenTitle"></h1>
-      <button id="equipPrev" class="equipArrow" aria-label="Anterior">‹</button>
-      <button id="equipNext" class="equipArrow" aria-label="Siguiente">›</button>
       <!-- EQUIPAR, debajo del modelo, y los puntos de posición -->
       <div id="equipAction">
-        <button id="equipBtn" class="big">EQUIPAR</button>
         <div id="equipDots"></div>
+        <!-- las flechas, a los lados de EQUIPAR (al centrar el modelo en el pasillo del fondo, a sus lados no había sitio) -->
+        <div id="equipRow">
+          <button id="equipPrev" class="equipArrow" aria-label="Anterior">‹</button>
+          <button id="equipBtn" class="big">EQUIPAR</button>
+          <button id="equipNext" class="equipArrow" aria-label="Siguiente">›</button>
+        </div>
       </div>
     </div>
     <div id="equipLock" hidden>

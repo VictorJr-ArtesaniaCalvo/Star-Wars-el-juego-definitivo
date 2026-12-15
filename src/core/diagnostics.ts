@@ -16,6 +16,8 @@ export interface DiagSource {
   quality: () => string;
   character: () => string;
   droidsAlive: () => number;
+  alliesAlive: () => number;
+  effects: () => number;
 }
 
 const $ = (id: string) => document.getElementById(id);
@@ -27,11 +29,24 @@ export class Diagnostics {
   private statsT = 0;
   private objects = 0;
   private objectsT = -9;
+  /** Tirones desde la última muestra de la caja negra (la imagen más lenta y cuántas lentas). */
+  private worstMs = 0;
+  private slow = 0;
+  private frozen = 0;
+  /** Tras volver de segundo plano, la primera imagen no cuenta (el tiempo fuera no es un parón). */
+  private skipFrame = false;
 
   constructor(private src: DiagSource, version: string) {
-    this.box = new BlackBox(version, () => this.sample());
+    this.box = new BlackBox(version, () => this.sample(true), () => {
+      const s = this.src;
+      return `${s.mode()} · ${s.zone() === 'arena' ? 'arena' : 'cañón'} · ronda ${s.round()} (${s.phase()}) · ${s.droidsAlive()} droides · ${s.alliesAlive()} clones · calidad ${s.quality()}`;
+    });
+    document.addEventListener('visibilitychange', () => { this.skipFrame = true; });
     this.bindMenu();
   }
+
+  /** Apunta en la caja negra algo que acaba de pasar (se guarda en el acto). */
+  event(que: string) { this.box.event(que); }
 
   /** El juego se va a recargar a propósito (no es un cierre). */
   markReload() { this.box.markReload(); }
@@ -54,7 +69,8 @@ export class Diagnostics {
     return Math.round((audioStats.created - a.n) / dt);
   }
 
-  sample(): Sample {
+  /** Cómo está el juego. `forBox`: es la muestra de la caja negra (lleva los tirones desde la anterior y los pone a cero). */
+  sample(forBox = false): Sample {
     const now = Date.now(), s = this.src, info = s.renderer.info;
     const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
     return {
@@ -63,12 +79,26 @@ export class Diagnostics {
       geometrias: info.memory.geometries, texturas: info.memory.textures, programas: info.programs?.length ?? 0,
       sonidos: audioStats.playing, piezasSonido: audioStats.created, piezasPorMin: this.perMinute(now),
       memoriaMB: mem ? Math.round(mem.usedJSHeapSize / 1e6) : null,
+      aliados: s.alliesAlive(), efectos: s.effects(),
+      ...(forBox ? this.takeFrames() : {}),
     };
   }
 
+  private takeFrames() {
+    const r = { peorImagenMs: Math.round(this.worstMs), tirones: this.slow, parones: this.frozen };
+    this.worstMs = 0; this.slow = 0; this.frozen = 0;
+    return r;
+  }
+
   /** Cada fotograma: los minutos de partida y, si están activados, los contadores en pantalla (se actualizan cada segundo). */
-  update(dt: number, playing: boolean, showStats: boolean) {
+  update(dt: number, playing: boolean, showStats: boolean, frameMs = dt * 1000) {
     this.box.setPlaying(playing);
+    if (this.skipFrame || document.hidden) this.skipFrame = false;
+    else if (frameMs > 0 && frameMs < 60000) {
+      if (frameMs > this.worstMs) this.worstMs = frameMs;
+      if (frameMs > 50) this.slow++;
+      if (frameMs > 250) this.frozen++;
+    }
     const hud = this.src.hud();
     if (!hud) return;
     if (hud.statsVisible !== showStats) hud.setStatsVisible(showStats);
@@ -100,7 +130,7 @@ export class Diagnostics {
       note.hidden = false;
     }
     $('btnBlackboxCopy')?.addEventListener('click', () => {
-      const text = 'CAJA NEGRA ' + JSON.stringify(this.box.crashes());
+      const text = 'CAJA NEGRA ' + JSON.stringify(this.box.crashes().slice(0, 1)); // solo el último (con sus sucesos ya es largo)
       const done = () => { if (info) info.textContent = 'Copiado. Pégamelo en el chat.'; window.setTimeout(refresh, 2500); };
       navigator.clipboard?.writeText(text).then(done, () => window.prompt('Copia este texto:', text));
     });

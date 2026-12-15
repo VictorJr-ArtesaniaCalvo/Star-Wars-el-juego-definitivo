@@ -13,7 +13,14 @@ export interface Sample {
   modo: string; zona: string; ronda: number; fase: string; calidad: string; personaje: string;
   fps: number; droides: number; objetos: number; geometrias: number; texturas: number; programas: number;
   sonidos: number; piezasSonido: number; piezasPorMin: number; memoriaMB: number | null;
+  /** Compañeros vivos y rayos/explosiones en pantalla. */
+  aliados?: number; efectos?: number;
+  /** Desde la muestra anterior: la imagen más lenta (ms) y cuántas tardaron más de 50 ms (tirones) y más de 250 ms (parones). */
+  peorImagenMs?: number; tirones?: number; parones?: number;
 }
+
+/** Algo que ha pasado (empieza una ronda, pausa, segundo plano, memoria del dibujo perdida…), con la hora y dónde estaba. */
+export interface BoxEvent { t: number; que: string; donde: string }
 
 interface Record_ {
   version: string;
@@ -23,9 +30,11 @@ interface Record_ {
   estado: 'visible' | 'oculta' | 'cerrada';
   minutosJugando: number;
   ultima: Sample | null;
-  /** Últimas muestras (una cada 10 s: unos 5 minutos) para ver si algo iba creciendo. */
+  /** Últimas muestras (una cada 5 s: unos 5 minutos) para ver si algo iba creciendo. */
   historial: Sample[];
   errores: Array<{ t: number; msg: string }>;
+  /** Lo que ha pasado, en orden (los últimos `EVENTS_MAX`). Se guarda en el acto. */
+  eventos?: BoxEvent[];
 }
 
 /** Un cierre inesperado guardado (la última foto del juego antes de cerrarse). */
@@ -34,8 +43,9 @@ export type Crash = Record_ & { detectado: number };
 const KEY = 'geonosis.cajaNegra.v1';
 const CRASHES = 'geonosis.cierres.v1';
 const EVERY = 5; // s entre guardados
-const HISTORY_EVERY = 10; // s entre muestras del historial
-const HISTORY_MAX = 30;
+const HISTORY_EVERY = 5; // s entre muestras del historial
+const HISTORY_MAX = 60;
+const EVENTS_MAX = 40;
 const ERRORS_MAX = 8;
 const CRASHES_MAX = 5;
 
@@ -49,7 +59,7 @@ export class BlackBox {
   /** El cierre inesperado de la sesión anterior (si lo hubo). */
   readonly lastCrash: Crash | null = null;
 
-  constructor(version: string, private snapshot: () => Sample) {
+  constructor(version: string, private snapshot: () => Sample, private where: () => string) {
     // ¿La sesión anterior se quedó a la vista sin cerrarse bien? Entonces fue un cierre inesperado.
     const prev = read<Record_>(KEY);
     if (prev && prev.estado === 'visible' && prev.ultima) {
@@ -58,8 +68,8 @@ export class BlackBox {
       write(CRASHES, list);
       this.lastCrash = crash;
     } else this.lastCrash = (read<Crash[]>(CRASHES) ?? [])[0] ?? null;
-    this.rec = { version, sesion: Math.random().toString(36).slice(2, 8), inicio: Date.now(), estado: document.hidden ? 'oculta' : 'visible', minutosJugando: 0, ultima: null, historial: [], errores: [] };
-    this.save();
+    this.rec = { version, sesion: Math.random().toString(36).slice(2, 8), inicio: Date.now(), estado: document.hidden ? 'oculta' : 'visible', minutosJugando: 0, ultima: null, historial: [], errores: [], eventos: [] };
+    this.event('Juego abierto');
 
     // errores del juego (los que no se esperaban)
     window.addEventListener('error', (e) => this.error(e.message || String(e.error)));
@@ -67,8 +77,11 @@ export class BlackBox {
     const cErr = console.error.bind(console);
     console.error = (...a: unknown[]) => { this.error(a.map((x) => (x instanceof Error ? x.message : String(x))).join(' ')); cErr(...a); };
 
-    document.addEventListener('visibilitychange', () => { this.rec.estado = document.hidden ? 'oculta' : 'visible'; this.save(); });
-    window.addEventListener('pagehide', () => { this.rec.estado = 'cerrada'; this.save(); });
+    document.addEventListener('visibilitychange', () => {
+      this.rec.estado = document.hidden ? 'oculta' : 'visible';
+      this.event(document.hidden ? 'A segundo plano (otra app o pantalla bloqueada)' : 'Vuelve a la vista');
+    });
+    window.addEventListener('pagehide', () => { this.rec.estado = 'cerrada'; this.save(false); });
     window.setInterval(() => this.save(), EVERY * 1000);
   }
 
@@ -88,17 +101,26 @@ export class BlackBox {
     if (!on && this.playingSince) { this.rec.minutosJugando += (now - this.playingSince) / 60000; this.playingSince = 0; }
   }
 
+  /** Apunta algo que acaba de pasar y lo guarda en el acto (por si el juego se cierra justo después). */
+  event(que: string) {
+    let donde = '';
+    try { donde = this.where(); } catch { /* el juego aún no está listo */ }
+    this.rec.eventos = [...(this.rec.eventos ?? []), { t: Date.now(), que, donde }].slice(-EVENTS_MAX);
+    this.save(false);
+  }
+
   error(msg: string) {
     this.rec.errores = [{ t: Date.now(), msg: msg.slice(0, 300) }, ...this.rec.errores].slice(0, ERRORS_MAX);
     this.save();
   }
 
-  private save() {
-    if (this.rec.estado !== 'cerrada' && !document.hidden) {
+  /** Guarda en el aparato. `withSample`: también toma una muestra nueva (los guardados de cada 5 s; los de un suceso, no). */
+  private save(withSample = true) {
+    if (withSample && this.rec.estado !== 'cerrada' && !document.hidden) {
       try {
         const s = this.snapshot();
         this.rec.ultima = s;
-        if (s.t - this.lastHistory >= HISTORY_EVERY * 1000) {
+        if (s.t - this.lastHistory >= HISTORY_EVERY * 1000 - 500) { // (medio segundo de margen: el reloj de cada 5 s no es exacto)
           this.lastHistory = s.t;
           this.rec.historial = [...this.rec.historial, s].slice(-HISTORY_MAX);
         }

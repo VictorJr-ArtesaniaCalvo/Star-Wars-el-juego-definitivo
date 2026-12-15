@@ -25,11 +25,12 @@ const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJAD
  *  vienen de la animación (el arma sigue a la mano derecha; la izquierda no se lleva al arma): luego se verá cómo cuadrar el arma. */
 const SQUAD_WEAPON_SCALE = 0.8;
 /** Fondo (sala de clonación): dónde está el centro del pasillo en la imagen (0 = borde izquierdo, 1 = derecho; las luces del fondo,
- *  en el píxel 708 de 1200) y, si se recorta por arriba y abajo, qué parte queda (0 = la de abajo, 0,5 = el centro). */
-const EQUIP_FONDO = { pasillo: 0.59, alto: 0.5 };
+ *  en el píxel 708 de 1200; los modelos se ponen ahí, Víctor 2026-12-15), su forma (ancho / alto) y cuántos píxeles más abajo del
+ *  centro del hueco se ponen los modelos (Víctor: quedaban un poco altos). */
+const EQUIP_FONDO = { pasillo: 0.59, forma: 1200 / 510, bajar: 16 };
 
 /** Sitio que se deja abajo para EQUIPAR y los puntos (px): el modelo se coloca entre el título y eso. */
-const EQUIP_FILL = { abajo: 80 };
+const EQUIP_FILL = { abajo: 76 };
 /** Cuánto más grande se ve cada apartado que antes (1 = como antes; Víctor pidió al menos un 50 % más en personajes, armas y
  *  refuerzos). Nunca más de lo que cabe entre el título y EQUIPAR. */
 const EQUIP_ZOOM: Record<EquipCat, number> = { personaje: 1.55, armas: 1.32, arrojadizos: 0.69, companeros: 1.5 }; // arrojadizos: un 40 % más pequeños que con 1,15; armas: un 15 % más pequeñas que con 1,55 (Víctor)
@@ -92,6 +93,7 @@ export class EquipMenu {
   private btn = $<HTMLButtonElement>('equipBtn');
   private dots = $('equipDots');
   private title = $('equipTitle');
+  private action = $('equipAction');
 
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.05, 60);
@@ -377,7 +379,7 @@ export class EquipMenu {
     }
     // botón: EQUIPAR / EQUIPADO (las bloqueadas no tienen)
     const equipped = it.id ? it.id === this.equippedCharacter() : this.index === 0;
-    this.btn.hidden = it.locked;
+    this.btn.style.visibility = it.locked ? 'hidden' : ''; // (sigue ocupando su sitio: las flechas no se mueven)
     this.btn.textContent = equipped ? 'EQUIPADO' : 'EQUIPAR';
     this.btn.classList.toggle('done', equipped);
     this.btn.disabled = equipped;
@@ -399,27 +401,23 @@ export class EquipMenu {
 
   /** Cada imagen, mientras se ve un apartado: gira el modelo, anima los clones y lo dibuja. */
   private bg?: THREE.Texture;
+  /** Dónde se ve el modelo (px desde la izquierda). */
+  private modelX = 0;
   /**
-   * Fondo de la sala de clonación: llena la pantalla sin deformarse y se coloca para que el centro del pasillo quede justo detrás
-   * del modelo (`centerX`: dónde está el modelo, de 0 a 1 de ancho de pantalla). Si hace falta, se agranda un poco para poder correrlo.
+   * Fondo de la sala de clonación: llena la pantalla sin deformarse (centrado; se recorta lo que sobra por los lados o por arriba y
+   * abajo). Devuelve dónde cae el centro del pasillo en la pantalla (de 0 a 1 de ancho): ahí se pone el modelo.
    */
-  private fitBackground(aspect: number, centerX: number) {
+  private fitBackground(aspect: number) {
     if (!this.bg) {
       this.bg = new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}equipo-fondo.jpg`, (t) => { this.scene.background = t; });
       this.bg.colorSpace = THREE.SRGBColorSpace;
     }
     const img = this.bg.image as HTMLImageElement | undefined;
-    if (!img?.width) return;
-    const ia = img.width / img.height;
-    // trozo de la imagen que se ve (de 0 a 1), como mucho entero, sin deformar
-    let vw = Math.min(1, aspect / ia), vh = Math.min(1, ia / aspect);
-    // el pasillo (EQUIP_FONDO.pasillo) cae en centerX: si para eso se saldría la imagen por un lado, se agranda lo justo
-    const c = EQUIP_FONDO.pasillo, sx = Math.min(0.95, Math.max(0.05, centerX));
-    const fit = Math.min(c / sx, (1 - c) / (1 - sx));
-    if (vw > fit) { const z = vw / fit; vw /= z; vh /= z; }
-    const left = Math.min(1 - vw, Math.max(0, c - sx * vw));
+    const ia = img?.width ? img.width / img.height : EQUIP_FONDO.forma;
+    const vw = Math.min(1, aspect / ia), vh = Math.min(1, ia / aspect);
     this.bg.repeat.set(vw, vh);
-    this.bg.offset.set(left, (1 - vh) * EQUIP_FONDO.alto);
+    this.bg.offset.set((1 - vw) / 2, (1 - vh) / 2);
+    return (EQUIP_FONDO.pasillo - (1 - vw) / 2) / vw;
   }
 
   render(renderer: THREE.WebGLRenderer, dt: number) {
@@ -439,10 +437,14 @@ export class EquipMenu {
     const box = this.center.getBoundingClientRect();
     const top = this.title.getBoundingClientRect().bottom + 4, bottom = h - EQUIP_FILL.abajo; // (fijo: no salta si EQUIPAR se esconde)
     const areaH = Math.max(80, bottom - top);
-    const cw = Math.max(120, box.width - 100); // sin contar las flechas
+    const cw = Math.max(120, box.width - 100); // (la medida de antes, con las flechas a los lados: con ella se calculó EQUIP_ZOOM)
     const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
     const before = Math.max((this.frame.tall * 2.05) / (2 * tanV), (this.frame.w * 1.2) / (2 * tanV * (cw / h))) + this.frame.w * 0.35; // la de antes
     let dist = before / EQUIP_ZOOM[this.cat];
+    // centrado en el pasillo del fondo: que no se meta en el menú de la izquierda ni en la columna de la derecha (nombre y barras)
+    const modelX = this.fitBackground(w / h) * w;
+    const half = Math.max(60, Math.min(modelX - box.left, box.right - modelX));
+    dist = Math.max(dist, (this.frame.w * 1.05) / (2 * tanV * ((2 * half) / h)));
     const lift = small ? this.frame.lift + Math.sin(this.t * 1.4) * this.frame.lift * 0.04 : 0;
     // lo que ocupa el modelo (de los pies, o de abajo del objeto, a lo más alto; y su anchura al girar)
     const r = this.frame.w * (this.cat === 'personaje' ? 0.22 : 0.5); // (un personaje solo: sus pies quedan cerca del centro)
@@ -464,11 +466,12 @@ export class EquipMenu {
       dist *= px / areaH; // no cabe: se aleja lo justo
     }
     this.turn.position.set(this.slide * dist * 0.6, lift, 0);
-    // la imagen se corre para que el modelo quede en el centro del hueco
+    // la imagen se corre para que el modelo quede en el centro del pasillo del fondo (a lo ancho) y en el hueco, algo más abajo
+    // del centro (a lo alto)
+    if (Math.abs(modelX - this.modelX) > 0.5) { this.modelX = modelX; this.action.style.left = `${modelX - box.left}px`; } // los puntos, EQUIPAR y las flechas, debajo del modelo
     const modelY = ((1 - (lo + hi) / 2) / 2) * h;
-    this.camera.setViewOffset(w, h, w / 2 - (box.left + box.width / 2), modelY - (top + bottom) / 2, w, h);
+    this.camera.setViewOffset(w, h, w / 2 - modelX, modelY - (top + bottom) / 2 - EQUIP_FONDO.bajar, w, h);
     this.camera.updateProjectionMatrix();
-    this.fitBackground(w / h, (box.left + box.width / 2) / w);
     renderer.setRenderTarget(null);
     renderer.render(this.scene, this.camera);
     // «PRÓXIMAMENTE» con el candado, flotando sobre el centro de la silueta (encima ya no hay sitio: el modelo llena el hueco)

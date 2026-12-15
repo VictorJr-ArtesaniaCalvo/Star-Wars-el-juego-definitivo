@@ -44,6 +44,7 @@ export function arenaReached(g: Game, round: number) {
 function beginArenaCinematic(g: Game, round: number, shot: number) {
   g.mode = 'cinematic';
   g.activeCine = 'arena';
+  g.diag.event('Cinemática de paso a la arena (se monta la arena)');
   g.arenaRound = round;
   g.waves.stop();
   g.enemies.clear();
@@ -101,6 +102,7 @@ function resetForArena(g: Game) {
  */
 export function swapToArena(g: Game) {
   if (currentZone() === 'arena') return;
+  g.diag.event('Se borra el cañón y entra la arena');
   const t0 = performance.now();
   const prep = g.arenaPrep ?? new ArenaPrep();
   const wasDone = prep.done;
@@ -130,6 +132,7 @@ export function swapToArena(g: Game) {
 export function enterArena(g: Game, round: number) {
   g.audio.prefetchAmbience('arena');
   if (currentZone() === 'arena') return;
+  g.diag.event('Fundido a la arena');
   g.mode = 'transition';
   g.input.touch?.reset();
   g.hud.hideBanner();
