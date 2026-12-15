@@ -277,7 +277,7 @@ export class AllyBrain {
     this.ally.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * rate);
   }
 
-  /** El droide vivo más cercano (a menos del alcance) que se vea desde sus ojos. Mira como mucho 3 (los más cercanos). */
+  /** El droide vivo más cercano (a menos del alcance) que se vea desde sus ojos. Mira como mucho `mirarDroides` (los más cercanos). */
   private findTarget(w: AllyWorld): Droid | null {
     const a = this.ally;
     const near: Array<[number, Droid]> = [];
@@ -292,7 +292,7 @@ export class AllyBrain {
     // el que ya tenía, si lo sigue viendo y no hay otro mucho más cerca, se queda (no cambia de objetivo a cada momento)
     const cur = this.target && near.find((p) => p[1] === this.target);
     if (cur && cur[0] <= near[0][0] + 4 && this.sees(eye, cur[1], w)) return cur[1];
-    for (let i = 0; i < Math.min(3, near.length); i++) {
+    for (let i = 0; i < Math.min(C.mirarDroides, near.length); i++) {
       const d = near[i][1];
       if (this.sees(eye, d, w)) return d;
     }

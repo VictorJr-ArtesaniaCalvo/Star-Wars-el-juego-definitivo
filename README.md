@@ -65,7 +65,7 @@ En la brújula, los B2 se marcan con un triángulo rojo más grande y los droide
 
 ## Clones compañeros
 
-Empiezas con 2 soldados clon de fase I con el E-5; al empezar las rondas 5, 9, 13… llega uno nuevo si sois menos de 3. Tienen la mitad de vida (50) y hacen la mitad de daño que tú. Te siguen por detrás, se apartan si se te ponen delante del tiro, se agachan junto a las rocas y disparan al droide más cercano que vean. Los droides les disparan a ellos o a ti (al que tengan más cerca y a la vista). Tus disparos y granadas no les hacen daño. Llevan una barra de vida encima y salen como círculos azules en la brújula. En el menú de pruebas: «Clones compañeros invencibles» y «Ver a dónde van los compañeros y a quién apuntan».
+Empiezas con 2 soldados clon de fase I con el E-5; al empezar las rondas 5, 9, 13… llega uno nuevo si sois menos de 3. Tienen 75 de vida (tú 100) y hacen la mitad de daño que tú. Te siguen por detrás, se apartan si se te ponen delante del tiro, se agachan junto a las rocas y disparan al droide más cercano que vean. Los droides les disparan a ellos o a ti (al que tengan más cerca y a la vista). Tus disparos y granadas no les hacen daño. Llevan una barra de vida encima y salen como círculos azules en la brújula. En el menú de pruebas: «Clones compañeros invencibles» y «Ver a dónde van los compañeros y a quién apuntan».
 
 ## Kits médicos
 
