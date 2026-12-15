@@ -2,6 +2,7 @@ import { Howler } from 'howler';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { BrainContext } from '../enemies/DroidBrain';
 import type { Droid } from '../enemies/Droid';
+import { disposeWhenDone } from './soundKit';
 
 // Voces de los droides (de Víctor, hechas con ElevenLabs; preparadas con tools/prepare-droid-voices.py → public/audio/voces/droides/).
 // Los archivos se llaman <droide>_<frase>_<n> (b1_avistado_1, b1_buscando_3, b2_recibido_1…) y el juego usa todos los que haya en
@@ -162,7 +163,7 @@ export class DroidVoices {
     lp.connect(vol);
     // sale del droide: con dirección y más baja cuanto más lejos
     const panner = ctx.createPanner();
-    panner.panningModel = 'HRTF';
+    panner.panningModel = 'equalpower'; // sonido 3D ligero (soundKit.ts)
     panner.distanceModel = 'inverse';
     panner.refDistance = REF;
     panner.rolloffFactor = 1;
@@ -175,10 +176,10 @@ export class DroidVoices {
     const len = buf.duration / src.playbackRate.value;
     if (osc) { osc.start(t); osc.stop(t + len + 0.2); }
     this.speaking = { droid, src, osc, panner, fade, end: this.now + len + 0.1, x, y, z };
+    disposeWhenDone(src, ...nodes); // al acabar la frase se desmonta todo lo suyo (soundKit.ts)
     src.onended = () => {
       if (this.speaking?.src === src) this.finish();
       try { osc?.stop(); } catch { /* ya parado */ }
-      for (const n of nodes) { try { n.disconnect(); } catch { /* nada */ } }
     };
     this.played[name] = (this.played[name] ?? 0) + 1;
   }

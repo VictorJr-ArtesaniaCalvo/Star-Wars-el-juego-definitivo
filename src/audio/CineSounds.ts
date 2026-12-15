@@ -1,5 +1,6 @@
 import { Howler } from 'howler';
 import { MIX_CINE, mixBus } from './mix';
+import { disposeWhenDone } from './soundKit';
 
 // Sonidos propios de la cinemática, generados en el momento con Web Audio (sin archivos):
 // motor de la cañonera en vuelo (con volumen y tono para las pasadas), golpe con los nudillos en el casco, crepitar del fuego,
@@ -103,6 +104,7 @@ export class CineSounds {
     wind.connect(whp).connect(wng).connect(master);
     for (const s of [rumble, whine, wind]) s.start(t0, Math.random() * 2);
     for (const s of [lfo, ...oscs]) s.start(t0);
+    disposeWhenDone([rumble, whine, wind, lfo, ...oscs], master, lp, rg, olp, og, bp, wg, whp, wng, lfoG);
     const baseF = [62, 63.4];
     this.engine = {
       // volumen (0..1) y tono (1 = normal; más alto al acercarse, más bajo al alejarse) para la pasada rasante
@@ -141,6 +143,7 @@ export class CineSounds {
     master.gain.exponentialRampToValueAtTime(0.16 * level, t0 + 1.1);
     master.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     master.connect(out);
+    const srcs: AudioScheduledSourceNode[] = [], parts: AudioNode[] = [master];
     // barrido que sube (dos tonos algo desafinados, como un generador que arranca)
     for (const [a, b, type, g0] of [[90, 420, 'sawtooth', 0.12], [92, 426, 'square', 0.05]] as const) {
       const o = this.track(ctx.createOscillator());
@@ -155,6 +158,7 @@ export class CineSounds {
       lfo.connect(lg).connect(g.gain);
       o.connect(lp).connect(g).connect(master);
       o.start(t0); o.stop(t0 + dur + 0.05); lfo.start(t0); lfo.stop(t0 + dur + 0.05);
+      srcs.push(o, lfo); parts.push(lp, g, lg);
     }
     // chisporroteo eléctrico al encenderse
     const n = this.track(ctx.createBufferSource());
@@ -165,6 +169,7 @@ export class CineSounds {
     for (let t = 0; t < 0.6; t += 0.02 + Math.random() * 0.05) { ng.gain.setValueAtTime((0.5 + Math.random()) * (1 - t / 0.6), t0 + t); ng.gain.setValueAtTime(0, t0 + t + 0.008 + Math.random() * 0.01); }
     n.connect(hp).connect(ng).connect(master);
     n.start(t0, Math.random()); n.stop(t0 + 0.7);
+    disposeWhenDone([...srcs, n], ...parts, hp, ng);
   }
 
   /** Un paso en el túnel: golpe sordo de la bota y su eco contra la roca (tres rebotes que se apagan). `level` 0..1. */
@@ -183,6 +188,7 @@ export class CineSounds {
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09 + dt * 0.25);
       src.connect(lp).connect(g).connect(out);
       src.start(t, Math.random() * 2); src.stop(t + 0.2 + dt * 0.3);
+      disposeWhenDone(src, lp, g);
       // el crujido de la grava bajo la bota (solo el golpe, no el eco)
       if (dt === 0) {
         const c = this.track(ctx.createBufferSource());
@@ -192,6 +198,7 @@ export class CineSounds {
         cg.gain.setValueAtTime(0.0001, t); cg.gain.exponentialRampToValueAtTime(0.5 * level, t + 0.004); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
         c.connect(bp).connect(cg).connect(out);
         c.start(t, Math.random() * 2); c.stop(t + 0.07);
+        disposeWhenDone(c, bp, cg);
       }
     }
   }
@@ -236,6 +243,7 @@ export class CineSounds {
     src.start(t0, LAAT.interior.inicio + Math.random() * 10);
     w.start(t0, Math.random() * 2);
     lfo.start(t0);
+    disposeWhenDone([src, w, lfo], master, duck, lp, gain, wind, wbp, lfoG);
     this.interior = {
       gain, lp, wind, duck,
       stop: (fade: number) => {
@@ -289,6 +297,7 @@ export class CineSounds {
     gain.gain.value = level;
     src.connect(pan).connect(gain).connect(out);
     src.start(ctx.currentTime + 0.01, Math.max(0, offset));
+    disposeWhenDone(src, pan, gain);
     this.flyby = { pan, src, gain };
   }
 
@@ -332,6 +341,7 @@ export class CineSounds {
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
       o.connect(g).connect(out);
       o.start(t0); o.stop(t0 + 0.14);
+      disposeWhenDone(o, g);
       // …y el «clac» del plástico duro
       const c = this.track(ctx.createBufferSource());
       c.buffer = this.noiseBuffer(ctx);
@@ -342,6 +352,7 @@ export class CineSounds {
       cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.035);
       c.connect(bp).connect(cg).connect(out);
       c.start(t0, Math.random()); c.stop(t0 + 0.05);
+      disposeWhenDone(c, bp, cg);
     }
   }
 
@@ -360,6 +371,7 @@ export class CineSounds {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + seconds);
     src.connect(lp).connect(g).connect(out);
     src.start(t0); src.stop(t0 + seconds + 0.05);
+    disposeWhenDone(src, lp, g);
     const pops = ctx.createBufferSource();
     this.track(pops);
     pops.buffer = this.noiseBuffer(ctx); pops.loop = true; pops.playbackRate.value = 3;
@@ -372,6 +384,7 @@ export class CineSounds {
     }
     pops.connect(hp).connect(pg).connect(out);
     pops.start(t0); pops.stop(t0 + seconds);
+    disposeWhenDone(pops, hp, pg);
   }
 
   /** Corta todo (al saltar la cinemática). */

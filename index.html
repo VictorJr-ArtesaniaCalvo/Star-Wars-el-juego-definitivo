@@ -28,6 +28,7 @@
       <div id="healPop"></div>
       <div id="testTag" hidden>MODO PRUEBAS</div>
       <div id="fps" hidden></div>
+      <div id="stats" hidden></div>
     </div>
     <div id="roundBox"><div id="roundNum">RONDA 1</div><div id="enemyLeft"></div></div>
     <div id="banner" hidden><div id="bannerTitle"></div><div id="bannerSub"></div></div>
@@ -80,6 +81,7 @@
   <div id="zoneFade" hidden><div id="zoneTitle">ARENA DE GEONOSIS</div><div id="zoneSub">Los droides os han rodeado. Resiste.</div></div>
 
   <!-- Menú de inicio / pausa -->
+  <button id="updateBtn" type="button" hidden>Hay una versión nueva · <b>toca para actualizar</b></button>
   <div id="tapStart"><div class="tapTitle"><h1>GEONOSIS</h1><h2>ÚLTIMA DEFENSA</h2></div><p id="tapHint">TOCA PARA EMPEZAR</p></div>
   <div id="menu" class="main">
     <div class="panel" id="mainPanel">
@@ -135,11 +137,20 @@
           <div id="fpsOpt" class="seg"><button data-v="1">Sí</button><button data-v="0">No</button></div>
         </div>
         <div class="row">
+          <span>Ver contadores de estabilidad (sonidos, objetos, texturas)</span>
+          <div id="statsOpt" class="seg"><button data-v="1">Sí</button><button data-v="0">No</button></div>
+        </div>
+        <!-- Caja negra: el último cierre inesperado del juego (src/core/BlackBox.ts) -->
+        <div class="row"><span>Caja negra (cierres inesperados)</span></div>
+        <p class="hint" id="blackboxInfo">Sin cierres inesperados.</p>
+        <div class="quick"><button id="btnBlackboxCopy">Copiar datos</button><button id="btnBlackboxClear">Borrar</button></div>
+        <div class="row">
           <span>Ver el guía de los pelotones de B1</span>
           <div id="squadGuideOpt" class="seg"><button data-v="1">Sí</button><button data-v="0">No</button></div>
         </div>
       </div>
 
+      <p id="crashNote" class="help" hidden></p>
       <p id="build" class="help" style="opacity:.55;font-size:11px"></p>
     </div>
 

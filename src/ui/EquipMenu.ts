@@ -5,7 +5,7 @@ import { getClip } from '../anim/mixamo';
 import { blasterModelData, detonatorModelData } from '../weapons/ViewModel';
 import { BLASTER } from '../weapons/Blaster';
 import { EQUIP_POSE, SQUAD_POSE_KEYS, isSquadKey, type PoseKey } from './equipPose';
-import { PoseTuner } from './PoseTuner';
+import type { PoseTuner } from './PoseTuner';
 import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
 
 // ============================================================================
@@ -104,12 +104,20 @@ export class EquipMenu {
   private slide = 0; // entrada de la opción nueva (de −1/1 a 0)
   private frame = { tall: 2, w: 1, y: 1, lift: 0 };
   /** Panel de pruebas para retocar la postura de los personajes (modo de pruebas). */
-  private poseTuner = new PoseTuner({
-    setKind: (k) => this.showKind(k),
-    view: (yaw) => { this.holdYaw = yaw !== null; if (yaw !== null) this.yaw = yaw; },
-    hasPart: (k, bone) => !!this.items.flatMap((i) => i.rigs ?? []).find((r) => r.tweak === k)?.m.debugBones[bone],
-    close: () => this.stopPosing(),
-  });
+  // (se carga la primera vez que se abre: quien no entra en el modo de pruebas no lo descarga)
+  private poseTuner?: PoseTuner;
+  private async loadPoseTuner() {
+    if (!this.poseTuner) {
+      const { PoseTuner } = await import('./PoseTuner');
+      this.poseTuner ??= new PoseTuner({
+        setKind: (k) => this.showKind(k),
+        view: (yaw) => { this.holdYaw = yaw !== null; if (yaw !== null) this.yaw = yaw; },
+        hasPart: (k, bone) => !!this.items.flatMap((i) => i.rigs ?? []).find((r) => r.tweak === k)?.m.debugBones[bone],
+        close: () => this.stopPosing(),
+      });
+    }
+    return this.poseTuner;
+  }
   private holdYaw = false;
 
   constructor(private settings: Settings, private onClose: () => void) {
@@ -171,11 +179,11 @@ export class EquipMenu {
     this.screen.classList.add('posing');
     this.holdYaw = true;
     this.yaw = 0;
-    this.poseTuner.show(this.items[this.index]?.id ?? 'commando');
+    void this.loadPoseTuner().then((t) => t.show(this.items[this.index]?.id ?? 'commando'));
   }
 
   private stopPosing() {
-    this.poseTuner.hide();
+    this.poseTuner?.hide();
     this.screen.classList.remove('posing');
     this.holdYaw = false;
   }
@@ -210,10 +218,11 @@ export class EquipMenu {
     document.querySelectorAll<HTMLButtonElement>('#equipNav [data-cat]').forEach((b) => b.classList.toggle('on', b.dataset.cat === cat));
     this.show(0);
     // con el panel de postura abierto, pasa a ajustar lo que se ve
-    if (this.poseTuner.open) {
-      const cur = this.poseTuner.current;
-      if (cat === 'companeros' && !isSquadKey(cur)) this.poseTuner.setKind('refuerzo1');
-      else if (cat === 'personaje' && isSquadKey(cur)) this.poseTuner.setKind(this.items[this.index]?.id ?? 'commando');
+    const pt = this.poseTuner;
+    if (pt?.open) {
+      const cur = pt.current;
+      if (cat === 'companeros' && !isSquadKey(cur)) pt.setKind('refuerzo1');
+      else if (cat === 'personaje' && isSquadKey(cur)) pt.setKind(this.items[this.index]?.id ?? 'commando');
     }
   }
 
@@ -352,7 +361,7 @@ export class EquipMenu {
     this.turn.add(it.obj);
     this.slide = from;
     this.nameEl.textContent = it.locked ? '???' : it.name;
-    if (this.poseTuner.open && it.id) this.poseTuner.setKind(it.id); // con las flechas se ajusta al que se ve
+    if (this.poseTuner?.open && it.id) this.poseTuner.setKind(it.id); // con las flechas se ajusta al que se ve
     this.lock.hidden = !it.locked;
     // barras del arma
     this.statsEl.hidden = !it.stats;

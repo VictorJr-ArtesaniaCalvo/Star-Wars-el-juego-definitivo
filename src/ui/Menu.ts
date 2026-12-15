@@ -103,6 +103,7 @@ export class Menu {
     this.bindToggle('#god', 'v', () => settings.data.invincible, (v) => settings.set({ invincible: v }));
     this.bindToggle('#fpsOpt', 'v', () => settings.data.showFps, (v) => settings.set({ showFps: v }));
     this.bindToggle('#squadGuideOpt', 'v', () => settings.data.showSquadGuides, (v) => settings.set({ showSquadGuides: v }));
+    this.bindToggle('#statsOpt', 'v', () => settings.data.showStats, (v) => settings.set({ showStats: v }));
 
     // Menú oculto: 5 toques seguidos sobre el título.
     let taps = 0, last = 0;

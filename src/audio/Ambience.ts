@@ -1,5 +1,6 @@
 import { Howler } from 'howler';
 import { MIX_VIENTO } from './mix';
+import { disposeWhenDone } from './soundKit';
 
 // Ambiente con los audios de Víctor (ElevenLabs), preparados con tools/prepare-ambience.py → public/audio/ambiente/.
 //
@@ -166,7 +167,7 @@ export class Ambience {
       curve(bed.gain.gain, DOWN, t, SCENE_FADE, v);
       bed.next = Infinity;
       const cur = bed.cur;
-      window.setTimeout(() => { try { cur?.src.stop(); } catch { /* ya parado */ } }, (SCENE_FADE + 0.3) * 1000);
+      window.setTimeout(() => { try { cur?.src.stop(); } catch { /* ya parado */ } for (const n of [bed.gain, bed.mix]) { try { n.disconnect(); } catch { /* nada */ } } }, (SCENE_FADE + 0.3) * 1000);
       this.beds.delete(key);
     }
     this.scene = scene;
@@ -198,6 +199,7 @@ export class Ambience {
     src.buffer = clip.buf;
     const g = ctx.createGain();
     src.connect(g).connect(bed.gain);
+    disposeWhenDone(src, g); // al acabar esta pasada se desmonta
     if (cross) {
       curve(g.gain, UP, at, CROSS);
       const prev = bed.cur;
@@ -249,6 +251,7 @@ export class Ambience {
     g.gain.setValueAtTime(offset > 0 ? 0 : level, at);
     if (offset > 0) g.gain.linearRampToValueAtTime(level, at + 0.4); // empezada a medias: entra con un fundido corto
     src.connect(g).connect(this.gustOut);
+    disposeWhenDone(src, g);
     src.start(at, offset);
     this.played[clip.name] = (this.played[clip.name] ?? 0) + 1;
   }

@@ -13,7 +13,7 @@ export default defineConfig({
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
   plugins: [
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt', // la versión nueva se instala cuando Víctor toca el aviso (nunca en mitad de una partida)
       includeAssets: ['apple-touch-icon.png', 'favicon.png'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,jpg,svg,wasm,glb,ktx2,mp3,ogg,bin,json}'],

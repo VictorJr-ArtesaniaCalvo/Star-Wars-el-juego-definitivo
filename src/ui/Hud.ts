@@ -39,8 +39,11 @@ export class Hud {
   private grenadeDots = Array.from(document.querySelectorAll<HTMLElement>('#grenades i'));
   private adsKey = -1;
   private fps = $('fps');
+  private stats = $('stats');
   private frames = 0;
   private fpsTime = 0;
+  /** Últimos fotogramas por segundo medidos (para la caja negra y los contadores). */
+  fpsNow = 0;
 
   constructor(onPause: () => void) {
     $('btnPause').addEventListener('click', onPause);
@@ -150,6 +153,11 @@ export class Hud {
     this.fps.hidden = !on;
   }
 
+  /** Contadores de estabilidad (modo pruebas): sonidos, objetos, texturas… */
+  setStatsVisible(on: boolean) { this.stats.hidden = !on; }
+  get statsVisible() { return !this.stats.hidden; }
+  setStats(text: string) { if (this.stats.textContent !== text) this.stats.textContent = text; }
+
   setHeat(heat: number, locked: boolean) {
     const pct = Math.round(heat * 100);
     if (pct !== this.lastHeat) {
@@ -196,7 +204,8 @@ export class Hud {
     this.frames++;
     this.fpsTime += dt;
     if (this.fpsTime >= 0.5) {
-      if (!this.fps.hidden) this.fps.textContent = Math.round(this.frames / this.fpsTime) + ' FPS';
+      this.fpsNow = Math.round(this.frames / this.fpsTime);
+      if (!this.fps.hidden) this.fps.textContent = this.fpsNow + ' FPS';
       this.frames = 0;
       this.fpsTime = 0;
     }

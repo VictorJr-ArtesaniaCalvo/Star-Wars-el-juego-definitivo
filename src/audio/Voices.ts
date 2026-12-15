@@ -1,4 +1,5 @@
 import { Howler } from 'howler';
+import { disposeWhenDone } from './soundKit';
 
 // Voces de los personajes con filtro de radio de casco clon.
 //
@@ -28,7 +29,7 @@ export const RADIO_FILTERS: Record<VoiceFilter, FilterSetup> = {
 /** Volumen de la ráfaga de estática tras el golpe al casco (toma 5): va aparte de la estática de fondo, para que suene aunque esta sea 0. */
 export const RAFAGA_ESTATICA = 0.045;
 
-interface Chain { input: GainNode; out: GainNode }
+interface Chain { input: GainNode; out: GainNode; parts: AudioNode[] }
 
 export class Voices {
   private buffers = new Map<string, AudioBuffer | null>();
@@ -98,7 +99,7 @@ export class Voices {
     out.gain.value = f.volumen;
     input.connect(hp).connect(hp2).connect(mid).connect(shaper).connect(lp).connect(lp2).connect(comp).connect(out);
     out.connect(Howler.masterGain ?? ctx.destination); // pasa por el volumen general del juego
-    const c = { input, out };
+    const c = { input, out, parts: [input, hp, hp2, mid, shaper, lp, lp2, comp, out] };
     this.chains.set(kind, c);
     return c;
   }
@@ -134,6 +135,7 @@ export class Voices {
     src.start(t0, Math.random());
     src.stop(t0 + seconds + 0.05);
     this.track(src);
+    disposeWhenDone(src, bp, g);
   }
 
   /**
@@ -162,6 +164,7 @@ export class Voices {
     src.start(t0, Math.random());
     src.stop(t0 + seconds + 0.05);
     this.track(src);
+    disposeWhenDone(src, bp, g);
   }
 
   /** «Clic» de la radio: un pitido corto que cae y un golpe de ruido (al empezar) o una cola de ruido (al acabar). */
@@ -182,6 +185,7 @@ export class Voices {
       o.connect(g).connect(c.input);
       o.start(t0); o.stop(t0 + 0.07);
       this.track(o);
+      disposeWhenDone(o, g);
     }
     const n = ctx.createBufferSource();
     n.buffer = this.noiseBuffer(ctx);
@@ -193,6 +197,7 @@ export class Voices {
     n.connect(g).connect(c.input);
     n.start(t0, Math.random()); n.stop(t0 + len + 0.02);
     this.track(n);
+    disposeWhenDone(n, g);
   }
 
   /**
@@ -213,6 +218,7 @@ export class Voices {
       src.connect(c.input);
       src.start(t0 + 0.06);
       this.track(src);
+      disposeWhenDone(src);
     }
     this.static(kind, dur + 0.1, buf ? 1 : 0.8, t0 + 0.04);
     this.click(kind, true, t0 + 0.08 + dur);
@@ -221,7 +227,7 @@ export class Voices {
 
   /** Vuelve a montar los filtros con los ajustes actuales de RADIO_FILTERS (panel de ajuste del modo de pruebas). */
   retune() {
-    for (const c of this.chains.values()) { try { c.out.disconnect(); } catch { /* ya desconectado */ } }
+    for (const c of this.chains.values()) for (const n of c.parts) { try { n.disconnect(); } catch { /* ya desconectado */ } }
     this.chains.clear();
   }
 

@@ -2,6 +2,7 @@ import { Howl, Howler } from 'howler';
 import { synthesizeAll, type SoundId, type SynthSet } from './Synth';
 import { Ambience, type AmbScene } from './Ambience';
 import { MIX_CINE, MIX_COMBATE, MIX_MUSICA, MIX_VIENTO, refreshMix } from './mix';
+import { pan3D, tooManySounds } from './soundKit';
 
 export type Sfx = 'b1' | 'b2' | 'droideka';
 
@@ -381,8 +382,8 @@ export class AudioEngine {
     h.volume(volume, sid);
     h.rate(rate, sid);
     if (pos) {
+      h.pannerAttr(pan3D(ref), sid);
       h.pos(pos[0], pos[1], pos[2], sid);
-      h.pannerAttr({ panningModel: 'HRTF', distanceModel: 'inverse', refDistance: ref, rolloffFactor: 1.15, maxDistance: 400 }, sid);
     }
     this.played[id] = (this.played[id] ?? 0) + 1;
     return sid;
@@ -408,7 +409,7 @@ export class AudioEngine {
   /** Recoger un kit médico: dos notas suaves ascendentes. */
   pickup() { this.play('ready', 0.55 * MIX_COMBATE.kit, 1.35); }
   grenadeThrow() { this.play('whoosh', 0.5 * MIX_COMBATE.lanzar, rnd(0.95, 1.05)); }
-  grenadeBounce(x: number, y: number, z: number) { this.play('tink', 0.45 * MIX_COMBATE.rebote, rnd(0.9, 1.15), [x, y, z], 4); }
+  grenadeBounce(x: number, y: number, z: number) { if (!tooManySounds()) this.play('tink', 0.45 * MIX_COMBATE.rebote, rnd(0.9, 1.15), [x, y, z], 4); }
   explosion(x: number, y: number, z: number) { this.play('explosion', 1.0 * MIX_COMBATE.explosion, rnd(0.94, 1.04), [x, y, z], 12); }
 
   /** Pone a sonar un sonido grabado en un punto del espacio (con dirección y distancia). */
@@ -416,8 +417,8 @@ export class AudioEngine {
     if (!this.started || !c?.ok) return undefined;
     const sid = c.howl.play();
     c.howl.volume(volume, sid);
+    c.howl.pannerAttr(pan3D(ref), sid);
     c.howl.pos(pos[0], pos[1], pos[2], sid);
-    c.howl.pannerAttr({ panningModel: 'HRTF', distanceModel: 'inverse', refDistance: ref, rolloffFactor: 1.15, maxDistance: 400 }, sid);
     this.played[key] = (this.played[key] ?? 0) + 1;
     return sid;
   }
@@ -438,6 +439,7 @@ export class AudioEngine {
 
   /** Disparo de un droide, desde su posición. Se limita cuántos suenan a la vez para cuidar el móvil. */
   enemyShot(kind: Sfx, x: number, y: number, z: number, dist: number) {
+    if (tooManySounds()) return; // ya suenan muchos: este, de relleno, no
     const now = performance.now();
     this.recentEnemyShots = this.recentEnemyShots.filter((t) => now - t < 250);
     if (this.recentEnemyShots.length >= 6) return; // demasiados a la vez
@@ -454,15 +456,15 @@ export class AudioEngine {
   /** Un droide aparece: suena el «cargar el arma» (con dirección, y se oye desde lejos porque aparecen a 35–90 m). */
   droidAppear(x: number, y: number, z: number) {
     const l = this.loadSound;
-    if (!l || !l.ok || !this.started) return;
+    if (!l || !l.ok || !this.started || tooManySounds()) return;
     const now = performance.now();
     if (now - this.lastAppear < 180) return; // si aparecen varios a la vez, no se amontonan
     this.lastAppear = now;
     const sid = l.howl.play();
     l.howl.volume(0.55 * MIX_COMBATE.cargarArma, sid);
     l.howl.rate(rnd(0.96, 1.05), sid);
+    l.howl.pannerAttr(pan3D(22, 1), sid);
     l.howl.pos(x, y, z, sid);
-    l.howl.pannerAttr({ panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 22, rolloffFactor: 1.0, maxDistance: 400 }, sid);
     this.played['b1-carga'] = (this.played['b1-carga'] ?? 0) + 1;
   }
 
@@ -478,8 +480,8 @@ export class AudioEngine {
     const sid = h.play();
     h.volume(0.42 * MIX_COMBATE.droideka, sid);
     h.rate(rnd(0.93, 1.1), sid);
+    h.pannerAttr(pan3D(7), sid);
     h.pos(x, y, z, sid);
-    h.pannerAttr({ panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 7, rolloffFactor: 1.15, maxDistance: 400 }, sid);
     this.played[`deka-clip${i + 1}`] = (this.played[`deka-clip${i + 1}`] ?? 0) + 1;
     return true;
   }
@@ -495,15 +497,15 @@ export class AudioEngine {
     const sid = h.play();
     h.volume(0.5 * MIX_COMBATE.droides, sid);
     h.rate(rnd(0.96, 1.05), sid);
+    h.pannerAttr(pan3D(7), sid);
     h.pos(x, y, z, sid);
-    h.pannerAttr({ panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 7, rolloffFactor: 1.15, maxDistance: 400 }, sid);
     this.played[`b1-clip${i + 1}`] = (this.played[`b1-clip${i + 1}`] ?? 0) + 1;
     return true;
   }
 
   /** Cinemática: un disparo lejano (de droide o de clon, al azar), flojo, más grave y hacia un lado. */
   distantFire() {
-    if (!this.started) return;
+    if (!this.started || tooManySounds()) return;
     const pool = [...this.b1Clips, ...this.clonClips].filter((c) => c.ok);
     const id = pool.length ? undefined : (Math.random() < 0.5 ? 'b1' : 'blaster') as SoundId;
     const h = pool.length ? pool[Math.floor(Math.random() * pool.length)].howl : this.pick(id!);
@@ -520,7 +522,7 @@ export class AudioEngine {
   /** Cañonazo de las naves del cielo (como mucho uno cada pocos segundos, para que sea ambiente y no ruido). */
   distantBoom(x: number, y: number, z: number) {
     const now = performance.now();
-    if (now - this.lastBoom < 3500 || Math.random() < 0.45) return;
+    if (now - this.lastBoom < 3500 || Math.random() < 0.45 || tooManySounds()) return;
     this.lastBoom = now;
     this.play('boom', rnd(0.3, 0.5) * MIX_CINE.canonazos, rnd(0.85, 1.1), [x, y, z], 60);
   }

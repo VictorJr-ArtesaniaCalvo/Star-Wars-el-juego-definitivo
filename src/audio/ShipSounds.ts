@@ -1,4 +1,5 @@
 import { Howler } from 'howler';
+import { disposeWhenDone, tooManySounds } from './soundKit';
 
 // Sonido de las naves grandes del cielo (de Víctor, ElevenLabs; preparados con tools/prepare-ship-sounds.py → public/audio/naves/).
 // Solo motores y disparos:
@@ -103,7 +104,7 @@ export class ShipSounds {
     if (!ctx || !this.ready || !this.lines.venator?.motores?.length || !Howler.masterGain) return;
     const t = ctx.currentTime;
     if (!pos) {
-      if (this.engine) { const e = this.engine; e.gain.gain.setTargetAtTime(0, t, 0.8); e.next = Infinity; setTimeout(() => { try { e.cur?.src.stop(); } catch { /* nada */ } }, 5000); this.engine = null; }
+      if (this.engine) { const e = this.engine; e.gain.gain.setTargetAtTime(0, t, 0.8); e.next = Infinity; setTimeout(() => { try { e.cur?.src.stop(); } catch { /* nada */ } for (const n of [e.input, e.gain, e.panner]) { try { n.disconnect(); } catch { /* nada */ } } }, 5000); this.engine = null; }
       return;
     }
     if (this.engine) { const p = this.engine.panner; p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; return; }
@@ -126,6 +127,7 @@ export class ShipSounds {
     src.buffer = buf;
     const g = ctx.createGain();
     src.connect(g).connect(e.input);
+    disposeWhenDone(src, g); // cada pasada del bucle se desmonta al acabar
     if (cross) {
       g.gain.setValueCurveAtTime(UP, at, CROSS);
       const prev = e.cur;
@@ -148,7 +150,7 @@ export class ShipSounds {
   /** Una nave dispara un rayo desde (x, y, z). */
   shot(ship: ShipName, x: number, y: number, z: number) {
     const ctx = this.ctx;
-    if (!ctx || !this.shotBus || !this.hasShots) return;
+    if (!ctx || !this.shotBus || !this.hasShots || tooManySounds()) return; // si ya suenan muchos, este (de fondo) no
     const now = ctx.currentTime;
     const st = this.lastShot.get(ship) ?? { t: -9, n: 0, burstUntil: 0 };
     st.n = now - st.t < BURST_GAP ? st.n + 1 : 1;
@@ -179,7 +181,7 @@ export class ShipSounds {
     pan.connect(this.echoIn!); // su eco (compartido)
     src.start(t);
     // al acabar se desmonta todo lo de este disparo (su eco sigue sonando en el eco compartido)
-    src.onended = () => { for (const n of [src, lp, vol, pan]) { try { n.disconnect(); } catch { /* nada */ } } };
+    disposeWhenDone(src, lp, vol, pan);
   }
 
   // ---------- Arena: batalla lejana que no se ve ----------

@@ -190,6 +190,8 @@ button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
 #hpBar.low { animation: blink .6s steps(2) infinite; }
 #testTag { margin-top: 6px; font-size: 10px; letter-spacing: 2px; color: #ffd060; text-shadow: 0 0 2px #000; }
 #fps { margin-top: 4px; font-size: 11px; font-family: ui-monospace, Menlo, monospace; color: #b8ffb8; text-shadow: 0 0 2px #000; }
+#stats { margin-top: 2px; font-size: 10px; line-height: 1.35; font-family: ui-monospace, Menlo, monospace; color: #b8ffb8; text-shadow: 0 0 2px #000; white-space: pre; }
+#crashNote { color: #ffb060; font-size: 12px; }
 #roundBox {
   position: absolute; left: 50%; transform: translateX(-50%); top: calc(60px + env(safe-area-inset-top));
   text-align: center; text-shadow: 0 0 3px #000; transition: opacity .3s;
@@ -441,3 +443,11 @@ h1.red { color: #ff7a60; }
 #equipDots { display: flex; gap: 7px; justify-content: center; }
 #equipDots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.28); }
 #equipDots i.on { background: #ffb060; }
+
+/* Aviso de versión nueva (solo en menús y en pausa, nunca jugando) */
+#updateBtn {
+  position: fixed; z-index: 24; left: 50%; transform: translateX(-50%); bottom: calc(10px + env(safe-area-inset-bottom));
+  padding: 9px 16px; border-radius: 20px; border: 1px solid rgba(255,190,120,.7); background: rgba(30,14,8,.92); color: #ffd9b0;
+  font: 13px/1.2 inherit; letter-spacing: .5px; box-shadow: 0 2px 12px rgba(0,0,0,.6); cursor: pointer; white-space: nowrap;
+}
+#updateBtn b { color: #ffb060; }

@@ -18,9 +18,16 @@
 index.html            Pantallas HTML (menú, HUD, créditos). Muestra la versión al final del menú.
 vite.config.ts        Vite + PWA; define __BUILD__ (commit + hora) que sale al final del menú.
 src/
-  main.ts             Arranque, registro del service worker (busca actualizaciones cada minuto).
+  main.ts             Arranque, registro del service worker (busca versiones cada minuto; si hay una nueva sale el aviso
+                      «toca para actualizar» solo en menús/pausa: `registerType: 'prompt'`), sonido ligero e instalación de contadores.
   style.css           Estilos del menú, HUD, botones táctiles, viñeta y contraste de pantalla.
-  core/Game.ts        Bucle principal, escena, renderer, física, estados (menú/jugando/pausa), funciones debug* para pruebas.
+  core/Game.ts        Escena, renderer, física, estados (menú/jugando/pausa), arranque de partida, dibujo. Partido en (2026-12-15, < 600 líneas):
+                      gameLoop.ts (cada fotograma jugando), gameCombat.ts (disparos, granadas, daño), gameCinematics.ts (cinemática inicial),
+                      gameArena.ts (paso a la arena), gameDebug.ts (paneles de pruebas, saltar de ronda, funciones debug* de `__game`).
+  core/BlackBox.ts    «Caja negra»: guarda el estado cada 5 s y detecta cierres inesperados. core/diagnostics.ts: la une al juego y
+                      pinta los contadores de estabilidad (modo pruebas).
+  audio/soundKit.ts   Reglas comunes del sonido: sonido 3D ligero (`pan3D`), tope de sonidos de relleno (`tooManySounds`, 22) y
+                      `disposeWhenDone` (todo sonido se desmonta al acabar); `installHowlerCleanup`. audio/audioStats.ts: contadores.
   core/Settings.ts    Ajustes guardados en el dispositivo y tabla QUALITY (baja/media/alta; Ultra quitada el 2026-12-14).
   core/gltf.ts        Cargador de modelos .glb (imágenes normales, no ImageBitmap; `loadGlb` prueba antes el .ktx2.glb) y `releaseModel`.
   core/ktx2.ts        Texturas comprimidas KTX2: `loadTexture` (prueba el .ktx2 y si no, el JPG/PNG), copia soltada tras subirla y
@@ -37,10 +44,12 @@ src/
   waves/WaveManager.ts   Oleadas y dificultad por ronda (parámetros de cada tipo de droide).
   audio/              AudioEngine.ts (Howler) y Synth.ts (sonidos generados: viento, disparos…).
   cinematic/          Cinemática inicial: script.ts (GUION: tomas, cámaras, tiempos, diálogos; todo ajustable), Cinematic.ts (reproductor),
-                      actors.ts (LAAT en vuelo con la puerta abierta, piernas de clones, comando PROVISIONAL, B1 en silueta).
+                      actors.ts (solo reexporta): actorsLaat.ts (LAAT en vuelo, piernas, soldados de la nave), actorsCommando.ts
+                      (comando provisional y CommandoModel con el modelo real), actorsDroids.ts (B1 en silueta), actorsShared.ts.
   audio/Voices.ts     Voces con filtro de radio de casco clon (Web Audio). audio/CineSounds.ts: motor, golpe en el casco, fuego.
   audio/ShipSounds.ts Sonido de las naves del cielo: motores de la Venator en bucle (3D) y disparos de cada nave (3D, apagados y con eco).
   audio/DroidVoices.ts Voces de los droides: cuándo hablan, reglas para no repetirse, voz con dirección desde el droide y filtro robótico.
+  ui/testPanels.ts    Crea los paneles del menú de pruebas; se descarga solo al abrir uno (igual PoseTuner desde EquipMenu).
   ui/ValuesTuner.ts   Panel genérico de ajustes del modo de pruebas (deslizadores + probar + «Copiar valores»).
   audio/mix.ts        Mezcla: multiplicador de volumen de cada sonido (MIX_VIENTO, MIX_COMBATE, MIX_CINE, MIX_MUSICA), paneles en el modo de pruebas.
   audio/Ambience.ts   Ambiente con los audios de Víctor: fondos en bucle con fundido cruzado de igual potencia, cambio de escena cruzado y ráfagas grabadas.
@@ -114,7 +123,7 @@ Materiales: casi todo es `MeshLambertMaterial` modificado con `onBeforeCompile` 
 - **Zona** (`src/world/zone.ts`): `groundHeight`, `walkable` (suelo ovalado y túneles), `standable` (sitios para que se pare un droide: solo el óvalo), `clampInside`, `zoneObstacles`. Lo usan jugador, droides (`Droid`, `DroidBrain`, `EnemyManager`) y kits médicos. En el cañón devuelven lo de siempre.
 - **Volver al cañón**: no se reconstruye; se recarga la página (`reloadForCanyon`) y la cinemática no se repite (`sessionStorage` `geonosis.cineSeen`). Reintentar en modo de pruebas con ronda ≥ 8 no recarga.
 - **Droides en la arena**: `EnemyManager.spawnAtDoor` los hace aparecer dentro del túnel (5–13 m) y salen andando; no aparece en un túnel si estás a menos de 9 m de su boca. `WaveManager.pickDoors`: puertas de la oleada (`ENEMY_DOORS`: norte, este, oeste) y oleadas sorpresa (`SURPRISE_CHANCE` 0,25, nunca seguidas ni en la 8).
-- **Forma y aspecto**: ver CLAUDE.md. Todo ajustable en `layout.ts` (medidas, coberturas, surco) y `ARENA_COLORS` (arena.ts). Coberturas: rocas, restos de chapa (planchas dobladas y un tubo) y el montón del surco. Los droides destruidos de decorado se quitaron a petición de Víctor.
+- **Forma y aspecto**: ver CLAUDE.md. Todo ajustable en `layout.ts` (medidas, coberturas, surco) y `ARENA_COLORS` (arenaBake.ts). Coberturas: rocas, restos de chapa (planchas dobladas y un tubo) y el montón del surco. Los droides destruidos de decorado se quitaron a petición de Víctor.
 - **Rendimiento medido aquí**: ~105.000 triángulos de la arena (cañón en Media ≈ 175.000); montarla tarda ~1–1,4 s en este ordenador (en el iPhone quizá 2–3 s, en negro). Sus sombras van pintadas (no proyecta sombras en tiempo real; los droides sí). No medido en iPhone.
 - **Fotos sin el juego**: `npm run dev` y abrir `/tools/arena-preview/index.html?arena` (`?color` = prueba de color antigua, sin nada = maqueta gris); `#vista` elige cámara (inicio, palco, sur, oeste, puerta, restos, surco, pelicula1, pelicula2, general, arriba).
 
@@ -127,7 +136,7 @@ Materiales: casi todo es `MeshLambertMaterial` modificado con `onBeforeCompile` 
 - **Cueva, 2.ª versión**: sale 1,6 m (antes 3,2). La masa extruida queda 0,3 m por detrás y delante va una «piel» de roca (malla de 60 × 46 recortada al contorno y sin el hueco del arco) desplazada con ruido: capas de 1,35 m con repisa, abultamientos grandes, grietas verticales y grano fino (`relief`, escala `CUEVA.relieve`). Junto al arco el relieve se aplana (el marco lo tapa y el arco no cambia) y junto al contorno se mete por detrás de la masa. Material: el mismo de los bloques de pared (`applyWorldTextures`, `rockOnly`, atributos `texAmt`/`texKind`); color `0xd27a4c` por la textura. ~6.500 triángulos.
 - **Música de la arena** (`AudioEngine`): tres pistas (`canyonMusic`, `arenaMusic`, `menuMusic`); `music` es la de la partida activa. `fadeOutGameMusic(s)` con el fundido de `enterArena`; en negro, `setGameMusic('arena')` + `startMusic()`. `unlock()` «despierta» las dos pistas de partida en el toque de JUGAR (iOS) para que la de la arena pueda empezar luego sin otro toque; si aun así iOS la bloquea, arranca en el siguiente toque (`onMusicTouch`). Volver al cañón recarga el juego (vuelve la del cañón).
 - **Cinemática de paso a la arena** (hecha, primera versión; ver CLAUDE.md para las tomas):
-  - Archivos: `src/cinematic/script2.ts` (guion: tomas `TOMAS2`, lugares `COMANDO2`, `DROIDES_CAÑON`, `CARRERA`, `VUELO2`, `ARENA2`) y `src/cinematic/ArenaCinematic.ts` (reproductor). Usa la pantalla `#cine` de la inicial (más `#cineLoc`, el rótulo de la esquina) y la cortinilla `Wipe`.
+  - Archivos: `src/cinematic/script2.ts` (guion: tomas `TOMAS2`, lugares `COMANDO2`, `DROIDES_CAÑON`, `CARRERA`, `VUELO2`, `ARENA2`) y `src/cinematic/ArenaCinematic.ts` (reproductor; los actores y cada toma en `arenaShots.ts`, disparos, cañonera, sonidos y polvo en `arenaCineFx.ts`, ayudas en `arenaCineUtil.ts`). Usa la pantalla `#cine` de la inicial (más `#cineLoc`, el rótulo de la esquina) y la cortinilla `Wipe`.
   - Flujo: al caer el último droide de la ronda 6, `WaveManager` llama en el acto a `onEnterArena(7)` (sin la fase «RONDA SUPERADA»; también `jumpToRound` desde la pausa) → `Game.arenaReached`: si no se ha visto en la sesión (`geonosis.cine2Seen`), hay modelo y animaciones (`ArenaCinematic.ready()`) y se está jugando → `beginArenaCinematic`; si no, `enterArena` (fundido). Mientras se ve el cañón, `ArenaPrep.step(5 ms)` monta la arena a trozos (`buildArenaSteps` es un generador; el cálculo de sombras del sol también va a trozos: `SunBake.fill`). En la toma 6, evento `cortinilla` → `Wipe.run` → en negro `Game.swapToArena` (acaba la arena si faltaba, borra el cañón, cuerpos sólidos con `addArenaPhysics`, zona, sol) y el tiempo salta al principio de la toma del túnel (si la cortinilla tarda, la cinemática espera al final de la toma 6). Al acabar (u omitir): `endArenaCinematic` → jugador donde quedó el comando (≈ 0,3; 40, mirando al norte), vida y granadas, `waves.start(7)`.
   - Medido aquí: arena montada en ~0,85–1 s de trabajo repartido en ~50 imágenes (trozos de 8–35 ms; antes el cálculo de sombras era un solo trozo de 133 ms); el cambio en negro, ~20–50 ms.
   - Comando: `CommandoModel.animateMix` (una animación o dos mezcladas + mano al casco `helmet`, `lookUp`, `lookSide`), `setShade` (silueta en el túnel, materiales propios), `muzzle`. `applyClip(..., moveHips)` para mezclar sin mover la cadera (de «correr y pararse» a «reposo»; `stopShift` = lo que avanza al frenar).
@@ -208,6 +217,8 @@ Antes de empezar cada una: proponer el plan sin tecnicismos y esperar el visto b
 - Modo de pruebas: ajustes `testRound`, `invincible`, `quality` guardados en `localStorage` bajo `geonosis.settings.v1`. Se puede preparar con `page.addInitScript` en Playwright (cambiar de Baja a otra calidad recarga la página).
 - El objeto del juego se expone como `window.__game` con funciones de depuración: `debugShot(x,y,z,yaw,pitch)`, `debugHeight`, `debugTopDown`, `debugSpawn(tipo,x,z)`, `debugPlace`, `debugKit`, `debugHurt`. Los droides tienen `poseNow()` y `debugRoll(...)`.
 - Cinemática: `__game.startRun(true, n)` la pone desde la toma n (0 = principio); `__game.cine.debug()` da el tiempo y la toma; `__game.cine.hold(true)` la congela para hacer capturas. En el menú oculto hay botones 1–6 para ver una toma.
+- **Caja negra** (en `localStorage`): `geonosis.cajaNegra.v1` (sesión actual) y `geonosis.cierres.v1` (cierres inesperados). Para simular un cierre en Playwright: en la página, impedir el `pagehide` (`window.addEventListener('pagehide', e => e.stopImmediatePropagation(), true)`), esperar 5 s, cerrar la página y abrir otra. `window.__audioStats` da los contadores de sonido.
+- Paneles de pruebas: ya no son métodos de `__game`; se abren con los botones del menú oculto (se descargan al abrir).
 - Pruebas de regresión usadas (scripts de Playwright, no están en el repositorio): oleadas y rondas, árbol de triángulos y llamadas por calidad, carga sin archivos de modelos/texturas/partículas, FPS aproximado. Hay que volver a crearlas si se necesitan: lo importante es comprobar que no hay errores de consola, que el juego arranca en las tres calidades y también si faltan `laat.bin`, texturas o el atlas de partículas (deben usarse los respaldos).
 - Regenerar texturas: `python tools/build-textures.py`, partículas `python tools/build-particles.py`; modelos: `node tools/convert-*.mjs` (necesitan los originales descargados, que no están en el repositorio salvo texturas en `assets/`).
 - Documentación detallada de cada función en `README.md`; créditos y licencias en `CRÉDITOS.md` y `assets/CREDITOS.md`.

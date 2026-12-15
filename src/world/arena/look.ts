@@ -11,7 +11,7 @@ import { ARENA_A, ARENA_B } from './layout';
 //  · rock    rocas sueltas (coberturas y escombros)
 //  · plain   sin textura (cajas, metal, huecos oscuros)
 // Todas añaden manchas grandes de color (zonas más sucias o más claras) para romper la repetición. El color base, el oscurecimiento
-// de huecos y rincones y las sombras del sol van pintados en cada vértice al cargar (ver arena.ts): no cuestan nada al jugar.
+// de huecos y rincones y las sombras del sol van pintados en cada vértice al cargar (ver arenaBake.ts): no cuestan nada al jugar.
 
 export type Look = 'sand' | 'seats' | 'sculpt' | 'cliff' | 'column' | 'rock' | 'plain';
 
@@ -125,7 +125,7 @@ const TWO_SCALES = `
 #define sculptCracks(K) { vec2 cp_ = vec2(vOval.x * 0.32, vWPos.y * 0.45 + vOval.y * 0.32); float cn_ = vnoise(cp_) * 0.65 + vnoise(cp_ * 2.7 + 7.0) * 0.35; float fw_ = fwidth(cn_); float cr_ = 1.0 - smoothstep(0.002, 0.01 + fw_ * 1.2, abs(cn_ - 0.62)); cr_ *= smoothstep(0.55, 0.75, vnoise(cp_ * 0.35 + 3.0)) * (1.0 - smoothstep(0.03, 0.12, fw_)); diffuseColor.rgb *= 1.0 - K * cr_; }
 `;
 
-/** Material de la arena para un aspecto. La geometría debe llevar color, texAmt, texKind y aOval (lo pone arena.ts). */
+/** Material de la arena para un aspecto. La geometría debe llevar color, texAmt, texKind y aOval (lo ponen arenaKit.ts y las piezas de la arena). */
 export function arenaMaterial(look: Look, side: THREE.Side = THREE.FrontSide): THREE.Material {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side });
   const tex = { ground: groundTexture(), groundX: groundExtraTexture(), slabs: slabsTexture(), strata: strataTexture(), pits: pitsTexture() };
@@ -152,7 +152,7 @@ ${EXTRA[look]}
   return mat;
 }
 
-/** Valores de texAmt/texKind de cada aspecto (los pone arena.ts en la geometría). */
+/** Valores de texAmt/texKind de cada aspecto (los ponen las piezas de la arena en la geometría: arenaKit.ts). */
 export const lookBase = (look: Look) => BASE[look];
 
 // ── Marcas en el suelo: huellas, arrastres y quemaduras ──────────────────────

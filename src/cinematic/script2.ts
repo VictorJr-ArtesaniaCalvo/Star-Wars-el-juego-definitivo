@@ -2,7 +2,7 @@
 //  GUION DE LA CINEMÁTICA DE PASO A LA ARENA (al acabar la ronda 6)
 // ============================================================================
 // El guion es de Víctor (con sus cambios: sin la carrera larga; entrada a la cueva más larga): 10 tomas, unos 38 s. Todo lo que se ve y se oye está aquí, para ajustarlo cambiando números.
-// El reproductor es src/cinematic/ArenaCinematic.ts (cámaras, actores, disparos, sonidos).
+// El reproductor es src/cinematic/ArenaCinematic.ts (cámaras y tomas), con arenaShots.ts (actores y cada toma) y arenaCineFx.ts (disparos, cañonera, sonidos, polvo).
 //
 // CÓMO LEER LAS POSICIONES (igual que en script.ts)
 //  · [x, z] o [x, altura, z] en metros. x: oeste (−) / este (+) · z: norte (−) / sur (+).
