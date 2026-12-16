@@ -1,4 +1,4 @@
-import { ensureTrooper, FP_SETS, FP_STATE, trooperModelReady, type FpSet, type HandSetup, type TrooperModel } from '../player/commandoModel';
+import { chosenTrooper, ensureTrooper, FP_SETS, FP_STATE, trooperModelReady, tuneKind, type FpSet, type HandSetup, type TrooperModel, type TunedTrooper } from '../player/commandoModel';
 import { loadTrooperClips } from '../anim/mixamo';
 import { HIP_SETS } from '../weapons/ViewModel';
 
@@ -81,7 +81,7 @@ export class HandTuner {
   private inputs = new Map<string, { range: HTMLInputElement; num: HTMLSpanElement; field: Field; row: HTMLElement }>();
   private gunInputs: Array<{ range: HTMLInputElement; num: HTMLSpanElement; key: keyof Hip; step: number }> = [];
   /** De quién son los brazos que se ven y se ajustan. Los del comando no se pueden retocar (Víctor): solo se miran. */
-  private kind: TrooperModel = 'clone';
+  private kind: TunedTrooper = 'clone';
   private hooks: TunerHooks;
   private size!: HTMLInputElement;
   private len!: HTMLInputElement;
@@ -107,7 +107,7 @@ export class HandTuner {
     d.innerHTML = `
       <div class="ht-head"><b>AJUSTE DE BRAZOS</b><button data-a="close">✕</button></div>
       <div class="ht-sub">BRAZOS DE</div>
-      <div class="ht-seg"><button data-kind="commando">Comandante</button><button data-kind="clone">Soldado Clon Fase 1</button><button data-kind="guard">Guardia de Coruscant</button></div>
+      <div class="ht-seg"><button data-kind="commando">Comandante</button><button data-kind="clone">Soldado Clon Fase 1</button><button data-kind="guard">Guardia de Coruscant (y Wolffe y 104.ª)</button></div>
       <div class="ht-lock" hidden>🔒 Los brazos del comandante no se pueden retocar: solo para comparar.</div>
       <div class="ht-sub">ARMA</div>
       <div class="ht-gun"></div>
@@ -199,7 +199,7 @@ export class HandTuner {
     });
     this.warn = d.querySelector('.ht-warn')!;
     d.querySelectorAll<HTMLButtonElement>('[data-side]').forEach((b) => b.addEventListener('click', () => { this.side = b.dataset.side as 'r' | 'l'; this.refresh(); }));
-    d.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => this.setKind(b.dataset.kind as TrooperModel)));
+    d.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b) => b.addEventListener('click', () => this.setKind(b.dataset.kind as TunedTrooper)));
     d.querySelectorAll<HTMLButtonElement>('[data-a]').forEach((b) => b.addEventListener('click', () => {
       const a = b.dataset.a;
       if (a === 'close') hooks.close();
@@ -221,16 +221,18 @@ export class HandTuner {
   /** Con los brazos del comandante, nada se puede cambiar. */
   private get locked() { return this.kind === 'commando'; }
 
-  /** Cambia de brazos (se ven al momento) y enseña sus valores. */
-  private setKind(k: TrooperModel) {
-    if (k === 'guard' && !trooperModelReady('guard')) {
-      // el guardia se descarga la primera vez que hace falta: se enseña en cuanto llega
-      void ensureTrooper('guard', import.meta.env.BASE_URL, loadTrooperClips).then((ok) => { if (ok && this.open) this.setKind('guard'); });
+  /** Cambia de brazos (se ven al momento) y enseña sus valores. Los del guardia valen también para Wolffe y el de la 104.ª: si el
+   *  personaje elegido es uno de ellos, se ven sus brazos. */
+  private setKind(k: TunedTrooper) {
+    const who: TrooperModel = k === 'guard' && tuneKind(chosenTrooper()) === 'guard' ? chosenTrooper() : k;
+    if (who !== 'commando' && who !== 'clone' && !trooperModelReady(who)) {
+      // se descarga la primera vez que hace falta: se enseña en cuanto llega
+      void ensureTrooper(who, import.meta.env.BASE_URL, loadTrooperClips).then((ok) => { if (ok && this.open) this.setKind(k); });
       return;
     }
     if (k === 'clone' && !trooperModelReady('clone')) k = 'commando';
     this.kind = k;
-    this.hooks.setKind(k);
+    this.hooks.setKind(k === 'guard' ? who : k);
     this.refresh();
   }
 

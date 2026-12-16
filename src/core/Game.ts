@@ -33,7 +33,7 @@ import { World } from '../world/World';
 import { SUN_DIR } from '../world/sky';
 import { QUALITY, Settings, type Quality } from './Settings';
 import { Cinematic } from '../cinematic/Cinematic';
-import { chosenTrooper, ensureTrooper, loadCommandoModel, loadTrooperModel, setChosenTrooper } from '../player/commandoModel';
+import { chosenTrooper, ensureTrooper, loadCommandoModel, loadTrooperModel, ON_DEMAND_TROOPERS, setChosenTrooper } from '../player/commandoModel';
 import { ANIM_CLIPS, loadClips, loadTrooperClips } from '../anim/mixamo';
 import type { TestPanels } from '../ui/testPanels';
 import { ShipSounds } from '../audio/ShipSounds';
@@ -142,7 +142,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // bordes suaves en las sombras (Alta; esta versión de Three.js ya usaba esta aunque se pidiera la «Soft»)
     initKtx2(this.renderer, import.meta.env.BASE_URL); // texturas comprimidas (antes de cargar nada)
-    setChosenTrooper(['clone', 'guard'].includes(this.settings.data.character) ? this.settings.data.character : 'commando'); // mi personaje (EQUIPO › PERSONAJE)
+    setChosenTrooper((['clone', ...ON_DEMAND_TROOPERS] as string[]).includes(this.settings.data.character) ? this.settings.data.character : 'commando'); // mi personaje (EQUIPO › PERSONAJE)
     setupGpuRecovery(this, canvas); // si Safari vacía la memoria del dibujo: el juego espera y se recupera solo (gpuRecovery.ts)
     this.camera.rotation.order = 'YXZ';
 
@@ -200,7 +200,7 @@ export class Game {
 
   async init() {
     await RAPIER.init();
-    await Promise.all([loadB1Model(`${import.meta.env.BASE_URL}models/b1.bin`), loadB2Model(`${import.meta.env.BASE_URL}models/b2.bin`), loadLaat(`${import.meta.env.BASE_URL}models/laat.bin`), loadBlasterModel(`${import.meta.env.BASE_URL}models/blaster.bin`), loadDekaModel(`${import.meta.env.BASE_URL}models/droideka.bin`), loadWorldTextures(import.meta.env.BASE_URL), loadParticleAtlas(import.meta.env.BASE_URL), loadCommandoModel(`${import.meta.env.BASE_URL}models/commando.glb`), loadTrooperModel('clone', `${import.meta.env.BASE_URL}models/clone/clone.fbx`), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS, 'clone'), chosenTrooper() === 'guard' ? ensureTrooper('guard', import.meta.env.BASE_URL, loadTrooperClips) : null, loadCapitalShips(import.meta.env.BASE_URL), loadDetonatorModel(`${import.meta.env.BASE_URL}models/detonator.glb`), loadConsular(import.meta.env.BASE_URL)]);
+    await Promise.all([loadB1Model(`${import.meta.env.BASE_URL}models/b1.bin`), loadB2Model(`${import.meta.env.BASE_URL}models/b2.bin`), loadLaat(`${import.meta.env.BASE_URL}models/laat.bin`), loadBlasterModel(`${import.meta.env.BASE_URL}models/blaster.bin`), loadDekaModel(`${import.meta.env.BASE_URL}models/droideka.bin`), loadWorldTextures(import.meta.env.BASE_URL), loadParticleAtlas(import.meta.env.BASE_URL), loadCommandoModel(`${import.meta.env.BASE_URL}models/commando.glb`), loadTrooperModel('clone', `${import.meta.env.BASE_URL}models/clone/clone.fbx`), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS), loadClips(import.meta.env.BASE_URL, ANIM_CLIPS, 'clone'), ensureTrooper(chosenTrooper(), import.meta.env.BASE_URL, loadTrooperClips), loadCapitalShips(import.meta.env.BASE_URL), loadDetonatorModel(`${import.meta.env.BASE_URL}models/detonator.glb`), loadConsular(import.meta.env.BASE_URL)]);
     uploadCompressedTextures(this.renderer); // texturas comprimidas: a la tarjeta gráfica ya, y se sueltan sus copias
     this.physics = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
     this.physics.timestep = TICK;

@@ -3,7 +3,7 @@ import { loadTexture } from '../core/ktx2';
 import { loadGlb } from '../core/gltf';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildArms, type ArmsVariant } from './arms';
-import { commandoModelReady, createFirstPersonArms, FP_SETS, FP_STATE, grenadeOffset, trooperModelReady, type FirstPersonArms, type FreePose, type LeftFree, type TrooperModel } from '../player/commandoModel';
+import { commandoModelReady, createFirstPersonArms, FP_SETS, FP_STATE, grenadeOffset, onTrooperRelease, trooperModelReady, tuneKind, type FirstPersonArms, type FreePose, type LeftFree, type TrooperModel, type TunedTrooper } from '../player/commandoModel';
 import { EYE_STAND } from '../player/PlayerController';
 
 // El bláster que se ve en pantalla. Va pegado a la cámara. El modelo 3D (public/models/blaster.bin + blaster-color.jpg) es el «E-5 Blaster Rifle»
@@ -21,7 +21,7 @@ const BLASTER_BRIGHT = 2.2 * 0.9; // el negro del arma un 10 % más oscuro
  *  Se puede cambiar en directo con el panel de ajuste del modo de pruebas. */
 export const HIP = { x: 0.26, y: -0.184, z: -0.624, scale: 0.905, adsLift: 0.102 }; // valores de Víctor (panel de ajuste)
 /** Posición del arma con cada personaje: la del clon de fase I es la misma que la del comando (Víctor la dejó igual); se ajusta aparte con el panel. */
-export const HIP_SETS: Record<TrooperModel, typeof HIP> = { commando: HIP, clone: { ...HIP }, guard: { ...HIP } };
+export const HIP_SETS: Record<TunedTrooper, typeof HIP> = { commando: HIP, clone: { ...HIP }, guard: { ...HIP } }; // (Wolffe y el de la 104.ª usan los del guardia: tuneKind)
 
 /**
  * Descarga el modelo del arma del jugador. Primero el DC-17m (public/models/dc17m.glb, «DC-17m» de goreduku, CC-BY 4.0, ver CRÉDITOS.md):
@@ -157,8 +157,8 @@ export class ViewModel {
   private armsByKind: Partial<Record<TrooperModel, FirstPersonArms>> = {};
   private armsKind: TrooperModel = 'commando';
   /** Ajustes del personaje que se ve ahora: arma en pantalla y granada. */
-  private get hip() { return HIP_SETS[this.armsKind]; }
-  private get nadeSet() { return FP_SETS[this.armsKind].grenade; }
+  private get hip() { return HIP_SETS[tuneKind(this.armsKind)]; }
+  private get nadeSet() { return FP_SETS[tuneKind(this.armsKind)].grenade; }
   /** Capa propia: brazos y arma se dibujan en su propia escena, después del escenario y siempre por encima (no atraviesan paredes ni rocas). */
   readonly scene = new THREE.Scene();
   /** Cámara de esa capa: sigue a la del juego, con el plano cercano muy pegado (los antebrazos van muy cerca de los ojos). */
@@ -217,6 +217,15 @@ export class ViewModel {
     }
     this.group.add(this.muzzle);
     // Brazos: los del modelo del clon comando (si cargó); si no, los de formas sencillas (propuesta A)
+    // si se borra de la memoria un personaje que no se eligió (al cerrar EQUIPO), sus brazos se quitan también
+    onTrooperRelease((id) => {
+      const a = this.armsByKind[id];
+      if (!a) return;
+      if (this.modelArms === a) this.setArmsKind('commando');
+      a.root.removeFromParent();
+      a.root.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material | undefined; if ((o as THREE.Mesh).isMesh && m) m.dispose(); });
+      delete this.armsByKind[id];
+    });
     if (commandoModelReady()) this.setArmsKind('commando'); // los agarres de cada mano están en FP_SETS (sistema del arma)
     else this.setArms('A');
     // Sin destello en la punta al disparar (fiel a Star Wars: el disparo es solo el rayo; pedido por Víctor)

@@ -1,3 +1,4 @@
+import type { TrooperModel } from '../player/commandoModel';
 // Ajustes del jugador. Se guardan en el propio dispositivo.
 export type Quality = 'low' | 'medium' | 'high'; // (Ultra se quitó del todo: pedía demasiada memoria al iPhone; Víctor, 2026-12-14)
 
@@ -21,8 +22,9 @@ export interface SettingsData {
   alliesInvincible: boolean;
   /** Modo pruebas: ver a dónde quiere ir cada clon compañero y a qué droide apunta. */
   showAllyTargets: boolean;
-  /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando, el clon normal de fase I o el Guardia de Coruscant. */
-  character: 'commando' | 'clone' | 'guard';
+  /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando, el clon normal de fase I, el Guardia de Coruscant, el Comandante Wolffe
+   *  o el soldado de la 104.ª. */
+  character: TrooperModel;
 }
 
 const KEY = 'geonosis.settings.v1';

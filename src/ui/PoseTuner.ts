@@ -42,7 +42,7 @@ export class PoseTuner {
     d.innerHTML = `
       <div class="ht-head"><b>POSTURA EN EQUIPO</b><button data-a="close">✕</button></div>
       <div class="ht-sub">PERSONAJE</div>
-      <div class="ht-seg"><button data-kind="commando">${NAMES.commando}</button><button data-kind="clone">${NAMES.clone}</button><button data-kind="guard">${NAMES.guard}</button></div>
+      <div class="ht-seg"><button data-kind="commando">${NAMES.commando}</button><button data-kind="clone">${NAMES.clone}</button><button data-kind="guard">${NAMES.guard} (y Wolffe y 104.ª)</button></div>
       <div class="ht-sub">REFUERZOS</div>
       <div class="ht-seg"><button data-kind="refuerzo1">${NAMES.refuerzo1}</button><button data-kind="refuerzo2">${NAMES.refuerzo2}</button><button data-kind="refuerzo3">${NAMES.refuerzo3}</button></div>
       <div class="ht-sub">VISTA</div>

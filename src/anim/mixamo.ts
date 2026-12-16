@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { abelSkeleton, type CommandoRig, type TrooperModel } from '../player/commandoModel';
+import { abelSkeleton, animKind, type CommandoRig, type TrooperModel } from '../player/commandoModel';
 
 // ============================================================================
 //  ANIMACIONES DE MIXAMO EN EL CLON COMANDO
@@ -189,14 +189,16 @@ const round = (v: number) => Math.round(v * 1e4) / 1e4;
 /** Rifle_Idle_2: reposo de los personajes en la pantalla EQUIPO; con Rifle_Idle_3 e Idle_Crouching_Aiming, los tres refuerzos (Víctor). */
 export const ANIM_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming'];
 const clips = new Map<string, BakedClip>();
-const clipKey = (n: string, kind: TrooperModel) => (kind === 'commando' ? n : `${kind}/${n}`);
+const clipKey = (n: string, kind: TrooperModel) => { const k = animKind(kind); return k === 'commando' ? n : `${k}/${n}`; }; // (el de la 104.ª, las del guardia)
 
 /**
  * Descarga las animaciones ya traducidas (public/animations/<nombre>.json; las del clon normal, en animations/clone/).
  * Si alguna falla, se usan las posturas por código.
  */
 export async function loadClips(base: string, names: string[], kind: TrooperModel = 'commando') {
+  kind = animKind(kind); // (el de la 104.ª usa las del guardia)
   await Promise.all(names.map(async (n) => {
+    if (clips.has(clipKey(n, kind))) return; // ya estaba (p. ej. las del guardia, para el de la 104.ª)
     try {
       const r = await fetch(`${base}animations/${kind === 'commando' ? '' : kind + '/'}${n}.json`);
       if (!r.ok) throw new Error(String(r.status));

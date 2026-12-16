@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { laatData } from '../world/laat';
 import { withLightFloor } from '../world/lightFill';
-import { createTrooperRig, reach, turnWorld, aimBone, trooperModelReady, type CommandoRig, type TrooperModel } from '../player/commandoModel';
+import { createTrooperRig, reach, turnWorld, aimBone, trooperModelReady, tuneKind, type CommandoRig, type TrooperModel, type TunedTrooper } from '../player/commandoModel';
 import { blasterModelData } from '../weapons/ViewModel';
 import { applyClip, getClip } from '../anim/mixamo';
 import { lambert, bake } from './actorsShared';
@@ -135,7 +135,7 @@ export function buildCloneLegs(height: number, gap: number) {
 // cada uno, hace un gesto (el soldado señala abajo; el comandante asiente).
 
 /** Nombres de los huesos en cada modelo (el comando y el clon tienen esqueletos distintos). `l`/`r` = lado. */
-const BONES: Record<TrooperModel, {
+const BONES: Record<TunedTrooper, {
   spine: string; chest: string; neck: string; head: string;
   arm: (s: 'l' | 'r') => string; fore: (s: 'l' | 'r') => string; hand: (s: 'l' | 'r') => string;
   thigh: (s: 'l' | 'r') => string; knee: (s: 'l' | 'r') => string; foot: (s: 'l' | 'r') => string; toe: (s: 'l' | 'r') => string;
@@ -199,11 +199,11 @@ class ShipTrooper {
   private grip = new THREE.Vector3();
   private rifleScale = 1;
   private lastFt = 0;
-  private B: (typeof BONES)[TrooperModel];
+  private B: (typeof BONES)[TunedTrooper];
   private fingerCache: Array<[THREE.Bone, THREE.Quaternion]> = [];
   constructor(private set: TrooperSetup, height: number) {
     this.rig = createTrooperRig(set.kind, height);
-    this.B = BONES[set.kind];
+    this.B = BONES[tuneKind(set.kind)];
     this.group.add(this.rig.root);
     const bm = set.arma ? blasterModelData() : null;
     if (bm) {

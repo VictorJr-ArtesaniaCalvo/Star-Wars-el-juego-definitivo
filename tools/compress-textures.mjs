@@ -61,6 +61,8 @@ const SUELTAS = [
 const MODELOS = [
   ['models/commando.glb', FINA], // parte 1: personaje y brazos
   ['models/guard.glb', FINA], // personaje elegible: Guardia de Coruscant
+  ['models/wolffe.glb', FINA], // personaje elegible: Comandante Wolffe
+  ['models/wolfpack.glb', FINA], // personaje elegible: soldado de la 104.ª
   ['models/dc17m.glb', FINA], // parte 3: arma
   ['models/detonator.glb', FINA], // parte 3: granada
   ['models/frigate.glb', FUERTE], // parte 3: fragata (lejos)

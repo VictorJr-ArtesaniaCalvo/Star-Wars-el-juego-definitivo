@@ -48,6 +48,18 @@ de [Abel](https://sketchfab.com/abel76), con licencia
 Modelo aportado por el autor del proyecto. Cambios hechos para el juego (herramienta `tools/convert-commando.py`): las imágenes pasan de PNG a JPG y se quitan las de
 metal/rugosidad/oclusión; el modelo no se edita. Usa las mismas animaciones de Mixamo, traducidas a su esqueleto (`public/animations/guard/`).
 
+**Comandante Wolffe** (`public/models/wolffe.glb`): este trabajo se basa en
+«[Commander Wolffe (Phase II)](https://sketchfab.com/3d-models/commander-wolffe-phase-ii-601fb81ba37d449c9df0b24562ae05a6)»
+de [Abel](https://sketchfab.com/abel76), con licencia
+[CC-BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) (hay que citar al autor; **no se permite el uso comercial**; ver `public/models/LICENCIA-WOLFFE.txt`).
+Modelo aportado por el autor del proyecto; mismos cambios que en el guardia (imágenes de PNG a JPG, sin metal/rugosidad/oclusión; el modelo no se edita).
+
+**Soldado de la 104.ª** (`public/models/wolfpack.glb`): este trabajo se basa en
+«[Phase II 104th Wolfpack Trooper](https://sketchfab.com/3d-models/phase-ii-104th-wolfpack-trooper-a4ddf48fa3574dc6a7a4309781035d16)»
+de [Abel](https://sketchfab.com/abel76), con licencia
+[CC-BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) (hay que citar al autor; **no se permite el uso comercial**; ver `public/models/LICENCIA-104.txt`).
+Modelo aportado por el autor del proyecto; mismos cambios que en el guardia.
+
 **Animaciones del clon comando** (`public/animations/*.json`; originales en `assets/animaciones/mixamo/*.fbx`): de [Mixamo](https://www.mixamo.com) (Adobe),
 descargadas por el autor del proyecto (solo movimiento, sin personaje, 30 fps): Rifle Run, Rifle Run To Stop, Crouch Rapid Fire, Rifle Kneel To Stand,
 Rifle Idle y Rifle Aiming Idle. Las animaciones de Mixamo se pueden usar gratis en proyectos personales y comerciales (no se pueden redistribuir sueltas).

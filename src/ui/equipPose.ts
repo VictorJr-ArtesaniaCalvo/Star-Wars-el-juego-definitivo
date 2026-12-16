@@ -1,4 +1,4 @@
-import type { TrooperModel } from '../player/commandoModel';
+import type { TunedTrooper } from '../player/commandoModel';
 
 // Retoques de la postura de los personajes en la pantalla EQUIPO, encima de su animación de reposo.
 // Uno por personaje (clon comando, Soldado Clon Fase 1 y Guardia de Coruscant, en PERSONAJE) y uno por cada clon de la escuadra (REFUERZOS). Se ajustan en directo con el panel «AJUSTAR POSTURA DE LOS PERSONAJES»
@@ -13,7 +13,7 @@ export interface PoseTweak {
 }
 
 /** A quién se aplica: los tres personajes y los tres clones de la escuadra de refuerzos (1 detrás a la izquierda, 2 agachado delante, 3 a la derecha). */
-export type PoseKey = TrooperModel | 'refuerzo1' | 'refuerzo2' | 'refuerzo3';
+export type PoseKey = TunedTrooper | 'refuerzo1' | 'refuerzo2' | 'refuerzo3';
 export const SQUAD_POSE_KEYS: PoseKey[] = ['refuerzo1', 'refuerzo2', 'refuerzo3'];
 export const isSquadKey = (k: PoseKey) => k.startsWith('refuerzo');
 
@@ -35,7 +35,15 @@ export const EQUIP_POSE: Record<PoseKey, PoseTweak> = {
     },
     arma: { pos: [-0.026, 0.012, -0.06], rot: [0, 0, 0] },
   },
-  guard: null!, // (justo debajo: de partida, los del comando, que tiene el mismo esqueleto; Víctor los afina con el panel)
+  // Guardia de Coruscant, y también Comandante Wolffe y soldado de la 104.ª (usan los suyos: tuneKind). Valores de Víctor (2026-12-16).
+  guard: {
+    huesos: {
+      hips: [-5, 0, 0], spine: [-12, 0, 0], chest: [17, 0, 0], neck: [-13, 0, 0], head: [7, 0, 0],
+      rightshoulder: [15, -27, 18], rightarm: [40, -10, -7], rightelbow: [-65, 35, 10], rightwrist: [27, 22, 10],
+      leftshoulder: [2, 15, 0], leftarm: [17, 3, 2], leftelbow: [-2, -20, 15],
+    },
+    arma: { pos: [0, 0, -0.056], rot: [-5, -2, -15] },
+  },
   refuerzo1: { huesos: { hips: [-5, 0, 0] }, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } },
   refuerzo2: {
     huesos: {
@@ -47,8 +55,6 @@ export const EQUIP_POSE: Record<PoseKey, PoseTweak> = {
   },
   refuerzo3: { huesos: { hips: [-5, 0, 0] }, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } },
 };
-
-EQUIP_POSE.guard = structuredClone(EQUIP_POSE.commando);
 
 /** Partes del cuerpo que se pueden retocar (nombres de los huesos del comando; en el clon apuntan a los suyos), de padres a hijos. */
 export const POSE_GROUPS: Array<[group: string, parts: Array<[bone: string, label: string]>]> = (() => {

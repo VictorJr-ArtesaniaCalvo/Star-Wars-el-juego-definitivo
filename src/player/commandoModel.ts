@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { loadTexture } from '../core/ktx2';
-import { loadGlb } from '../core/gltf';
+import { loadGlb, releaseModel } from '../core/gltf';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { withLightFloor } from '../world/lightFill';
 import { commandoNames } from '../anim/mixamo';
@@ -18,15 +18,30 @@ import { commandoNames } from '../anim/mixamo';
 // 2026-12-16). Tiene el mismo esqueleto que el comando (mismos nombres de huesos), pero con otra postura de partida en muñecas, dedos
 // y piernas: sus animaciones se traducen aparte (public/animations/guard/). Solo se descarga si es el personaje elegido o al abrir EQUIPO.
 
-export type TrooperModel = 'commando' | 'clone' | 'guard';
+// Y el Comandante Wolffe («Commander Wolffe (Phase II)») y un soldado de la 104.ª «Manada de Lobos» («Phase II 104th Wolfpack
+// Trooper»), los dos también de Abel, CC-BY-NC 4.0 (Víctor, 2026-12-16). Usan los ajustes del guardia (brazos, arma, postura en EQUIPO
+// y posturas de las cinemáticas): lo que Víctor retoque en el guardia vale para los tres (`tuneKind`). El de la 104.ª tiene el esqueleto
+// idéntico al del guardia y usa sus animaciones (`animKind`); Wolffe cambia en muñecas, dedos y tobillos y tiene las suyas (y capa).
+
+export type TrooperModel = 'commando' | 'clone' | 'guard' | 'wolffe' | 'wolfpack';
+/** Personajes que tienen ajustes propios (brazos, arma, postura en EQUIPO, posturas de las cinemáticas). */
+export type TunedTrooper = 'commando' | 'clone' | 'guard';
+/** De quién toma los ajustes cada personaje: Wolffe y el de la 104.ª, los del guardia (mismo autor; Víctor, 2026-12-16). */
+export const tuneKind = (k: TrooperModel): TunedTrooper => (k === 'wolffe' || k === 'wolfpack' ? 'guard' : k);
+/** De quién usa las animaciones: el de la 104.ª, las del guardia (esqueleto idéntico: no se descargan dos veces). */
+export const animKind = (k: TrooperModel): TrooperModel => (k === 'wolfpack' ? 'guard' : k);
 /** ¿Tiene el esqueleto del comando (huesos «Left elbow_06»…)? El comando y el guardia, sí; el clon de fase I usa los nombres de Mixamo. */
 export const abelSkeleton = (k: TrooperModel) => k !== 'clone';
 /** Nombre de cada personaje en el menú. */
-export const TROOPER_NAMES: Record<TrooperModel, string> = { commando: 'Clon comando', clone: 'Soldado Clon Fase 1', guard: 'Guardia de Coruscant' };
+export const TROOPER_NAMES: Record<TrooperModel, string> = {
+  commando: 'Clon comando', clone: 'Soldado Clon Fase 1', guard: 'Guardia de Coruscant', wolffe: 'Comandante Wolffe', wolfpack: 'Soldado de la 104.ª',
+};
 const models: Partial<Record<TrooperModel, { scene: THREE.Object3D; restHeight: number }>> = {};
 
 /** Personajes que se descargan solo cuando hacen falta (archivo dentro de public/). */
-const ON_DEMAND: Partial<Record<TrooperModel, string>> = { guard: 'models/guard.glb' };
+const ON_DEMAND: Partial<Record<TrooperModel, string>> = { guard: 'models/guard.glb', wolffe: 'models/wolffe.glb', wolfpack: 'models/wolfpack.glb' };
+/** Los que se descargan solo cuando hacen falta, en el orden del menú EQUIPO. */
+export const ON_DEMAND_TROOPERS = Object.keys(ON_DEMAND) as TrooperModel[];
 const onDemand = new Map<TrooperModel, Promise<boolean>>();
 /**
  * Descarga (una sola vez) un personaje que no se carga al empezar, con sus animaciones. Devuelve si está listo.
@@ -44,6 +59,22 @@ export function ensureTrooper(id: TrooperModel, base: string, loadAnims: (base: 
   }
   return p;
 }
+
+/**
+ * Borra de la memoria un personaje de los que se descargan cuando hacen falta (sus formas y texturas). Lo usa EQUIPO al cerrarse con
+ * los que se han mirado pero no se han elegido: así en la partida solo queda el elegido. Si vuelve a hacer falta, se descarga otra vez
+ * (del almacén de la app, al momento). Lo que se hizo con él (p. ej. sus brazos en primera persona) se quita con `onTrooperRelease`.
+ */
+export function releaseTrooper(id: TrooperModel) {
+  const m = models[id];
+  if (!m || !ON_DEMAND[id] || id === chosen) return;
+  releaseModel(m.scene);
+  delete models[id];
+  onDemand.delete(id);
+  for (const fn of releaseHooks) fn(id);
+}
+const releaseHooks: Array<(id: TrooperModel) => void> = [];
+export const onTrooperRelease = (fn: (id: TrooperModel) => void) => releaseHooks.push(fn);
 
 /** Descarga un modelo. Si falla, la cinemática usa las figuras provisionales de formas sencillas (y el jugador, los brazos de antes). */
 export async function loadTrooperModel(id: TrooperModel, url: string): Promise<boolean> {
@@ -304,7 +335,7 @@ export const GRENADE_RADIUS = 0.05;
 /** Ajustes de los brazos en primera persona de cada personaje. Los del comando son fijos (valores de Víctor; el panel no deja tocarlos);
  *  los del clon de fase I, también de Víctor (panel, «MANOS CLON», 2026-12-14); se pueden seguir retocando con el panel. */
 export interface FpSet { hands: typeof FP_HANDS; grenade: typeof FP_GRENADE }
-export const FP_SETS: Record<TrooperModel, FpSet> = {
+export const FP_SETS: Record<TunedTrooper, FpSet> = {
   commando: { hands: FP_HANDS, grenade: FP_GRENADE },
   clone: {
     hands: {
@@ -354,7 +385,7 @@ export function createFirstPersonArms(height: number, eye: number, kind: Trooper
   // el clon, en la postura con la que se pegó su piel (como en las cinemáticas); sus huesos, con los nombres del comando
   const rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height, 1, true); // (clon y guardia: desde la postura de su piel)
   const b = commandoNames(kind, rig.bones);
-  const set = FP_SETS[kind];
+  const set = FP_SETS[tuneKind(kind)];
   // huesos que se quedan (antebrazos, manos y dedos). En el clon cada malla trae su propia copia de los huesos: se buscan por nombre.
   const armKeys = new Set<string>();
   for (const s of ['l', 'r'] as const) {

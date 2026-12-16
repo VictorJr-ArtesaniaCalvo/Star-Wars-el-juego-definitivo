@@ -22,9 +22,17 @@ export default defineConfig({
         globIgnores: [
           'models/b1-atlas.jpg', 'models/b2-atlas.jpg', 'models/laat-*.jpg', 'models/blaster-color.jpg', 'models/clone/*.jpg',
           'textures/*.jpg', 'particles/atlas.png',
-          'models/commando.glb', 'models/guard.glb', 'models/dc17m.glb', 'models/detonator.glb', 'models/frigate.glb', 'models/consular.glb',
+          'models/commando.glb', 'models/dc17m.glb', 'models/detonator.glb', 'models/frigate.glb', 'models/consular.glb',
+          // personajes que se descargan solo cuando hacen falta (Guardia, Wolffe, 104.ª: 11–18 MB cada uno): no se bajan todos al
+          // instalar; se guardan la primera vez que se usan (abajo, «personajes»)
+          'models/guard*.glb', 'models/wolffe*.glb', 'models/wolfpack*.glb',
         ],
-        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024, // el guardia comprimido ocupa ~11 MB
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        runtimeCaching: [{
+          urlPattern: /\/models\/(guard|wolffe|wolfpack)(\.ktx2)?\.glb$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'personajes', expiration: { maxEntries: 8 } },
+        }],
       },
       manifest: {
         name: 'Geonosis: Última Defensa',

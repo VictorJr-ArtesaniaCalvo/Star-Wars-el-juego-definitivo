@@ -1,0 +1,11 @@
+Model Information:
+* title:	Phase II 104th Wolfpack Trooper
+* source:	https://sketchfab.com/3d-models/phase-ii-104th-wolfpack-trooper-a4ddf48fa3574dc6a7a4309781035d16
+* author:	Abel (https://sketchfab.com/abel76)
+
+Model License:
+* license type:	CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+* requirements:	Author must be credited. No commercial use.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Phase II 104th Wolfpack Trooper" (https://sketchfab.com/3d-models/phase-ii-104th-wolfpack-trooper-a4ddf48fa3574dc6a7a4309781035d16) by Abel (https://sketchfab.com/abel76) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)

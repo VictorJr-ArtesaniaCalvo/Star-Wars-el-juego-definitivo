@@ -36,10 +36,10 @@ scene.add(grid);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.05, 100);
 
 // ?modelo=clone → el clon normal de fase I (sus animaciones van a public/animations/clone/)
-// ?modelo=guard → el Guardia de Coruscant (public/animations/guard/)
+// ?modelo=guard → el Guardia de Coruscant (public/animations/guard/); ?modelo=wolffe → el Comandante Wolffe (public/animations/wolffe/)
 const MODELO = new URLSearchParams(location.search).get('modelo');
-const KIND: TrooperModel = MODELO === 'clone' || MODELO === 'guard' ? MODELO : 'commando';
-await Promise.all([loadBlasterModel('/models/blaster.bin'), KIND === 'clone' ? loadTrooperModel('clone', '/models/clone/clone.fbx') : KIND === 'guard' ? loadTrooperModel('guard', '/models/guard.glb') : loadCommandoModel('/models/commando.glb')]);
+const KIND: TrooperModel = MODELO === 'clone' || MODELO === 'guard' || MODELO === 'wolffe' || MODELO === 'wolfpack' ? MODELO : 'commando';
+await Promise.all([loadBlasterModel('/models/blaster.bin'), KIND === 'clone' ? loadTrooperModel('clone', '/models/clone/clone.fbx') : KIND !== 'commando' ? loadTrooperModel(KIND, `/models/${KIND}.glb`) : loadCommandoModel('/models/commando.glb')]);
 // ?arma=0.5 → largo del arma en metros (el juego usa RIFLE_HOLD.largo)
 const armaLargo = Number(new URLSearchParams(location.search).get('arma'));
 if (armaLargo) RIFLE_HOLD.largo = armaLargo;

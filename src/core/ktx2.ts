@@ -50,7 +50,7 @@ export async function loadTexture(url: string, flipY: boolean): Promise<THREE.Te
 }
 
 /** Modelos .glb que tienen versión con texturas comprimidas (la Venator no tiene texturas). */
-const COMPRESSED_GLB = /\/(commando|dc17m|detonator|frigate|consular)\.glb$/i;
+const COMPRESSED_GLB = /\/(commando|guard|wolffe|wolfpack|dc17m|detonator|frigate|consular)\.glb$/i;
 
 /** Modelos .glb que hay que probar, en orden: su versión con texturas comprimidas (<nombre>.ktx2.glb) si la hay, y el original. */
 export const glbCandidates = (url: string) => (ktx2 && COMPRESSED_GLB.test(url) ? [url.replace(/\.glb$/i, '.ktx2.glb'), url] : [url]);

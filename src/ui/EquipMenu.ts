@@ -6,7 +6,7 @@ import { blasterModelData, detonatorModelData } from '../weapons/ViewModel';
 import { BLASTER } from '../weapons/Blaster';
 import { EQUIP_POSE, SQUAD_POSE_KEYS, isSquadKey, type PoseKey } from './equipPose';
 import type { PoseTuner } from './PoseTuner';
-import { ensureTrooper, setChosenTrooper, TROOPER_NAMES, type TrooperModel } from '../player/commandoModel';
+import { ensureTrooper, ON_DEMAND_TROOPERS, releaseTrooper, setChosenTrooper, TROOPER_NAMES, tuneKind, type TrooperModel } from '../player/commandoModel';
 
 // ============================================================================
 //  MENÚ «EQUIPO» (desde la pantalla principal; nunca en la pausa)
@@ -56,6 +56,8 @@ interface Item {
   /** `freeHands`: las manos tal cual vienen de la animación (la izquierda no se lleva al arma). */
   /** `tweak`: con los retoques de postura de ese personaje o clon de la escuadra (EQUIP_POSE; los bloqueados no tienen). */
   rigs?: Array<{ m: CommandoModel; phase: number; clip?: string; freeHands?: boolean; tweak?: PoseKey }>;
+  /** Personaje que aún no se ha descargado: se descarga al verlo (y entonces se rehace el apartado). */
+  loading?: TrooperModel;
 }
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -179,19 +181,32 @@ export class EquipMenu {
   open() {
     this.screen.hidden = false;
     this.openCat('personaje');
-    // el Guardia de Coruscant se descarga la primera vez que hace falta (aquí o si es el elegido al abrir el juego): al llegar,
-    // aparece en PERSONAJE sin mover lo que se está viendo
-    if (!trooperReady('guard')) {
-      void ensureTrooper('guard', import.meta.env.BASE_URL, loadTrooperClips).then((ok) => {
-        if (!ok || this.screen.hidden || this.cat !== 'personaje') return;
-        const seen = this.items[this.index]?.id ?? this.equippedCharacter();
-        const posing = this.poseTuner?.open;
-        this.openCat('personaje');
-        const i = this.items.findIndex((x) => x.id === seen);
-        if (i >= 0 && i !== this.index) { this.index = i; this.show(0); }
-        if (posing) this.poseTuner!.setKind(this.items[this.index]?.id ?? 'commando');
-      });
-    }
+  }
+
+  /**
+   * Descarga un personaje de los que no se cargan al empezar (Guardia, Wolffe, 104.ª: solo al verlo aquí, para no gastar memoria con
+   * los que no se miran). Al llegar, rehace PERSONAJE sin mover lo que se está viendo. Si EQUIPO ya se cerró y no es el elegido, se borra.
+   */
+  private fetching = new Set<TrooperModel>();
+  private fetchTrooper(id: TrooperModel) {
+    if (this.fetching.has(id)) return; // (ya se está descargando)
+    this.fetching.add(id);
+    void ensureTrooper(id, import.meta.env.BASE_URL, loadTrooperClips).then((ok) => {
+      this.fetching.delete(id);
+      if (this.screen.hidden) { releaseTrooper(id); return; }
+      if (this.cat !== 'personaje') return;
+      const cur = this.items[this.index];
+      if (!ok) { if (cur?.loading === id) this.btn.textContent = 'NO DISPONIBLE'; return; }
+      const seen = cur?.id ?? this.equippedCharacter();
+      const posing = this.poseTuner?.open;
+      const yaw = this.yaw;
+      this.openCat('personaje');
+      const n = this.items.findIndex((x) => x.id === seen);
+      if (n >= 0 && n !== this.index) { this.index = n; this.show(0); }
+      this.slide = 0;
+      this.yaw = yaw;
+      if (posing) this.poseTuner!.setKind(tuneKind(this.items[this.index]?.id ?? 'commando'));
+    });
   }
 
   /** Modo de pruebas: abre EQUIPO por PERSONAJE con el panel para retocar la postura (el del personaje elegido). */
@@ -200,7 +215,7 @@ export class EquipMenu {
     this.screen.classList.add('posing');
     this.holdYaw = true;
     this.yaw = 0;
-    void this.loadPoseTuner().then((t) => t.show(this.items[this.index]?.id ?? 'commando'));
+    void this.loadPoseTuner().then((t) => t.show(tuneKind(this.items[this.index]?.id ?? 'commando')));
   }
 
   private stopPosing() {
@@ -217,6 +232,7 @@ export class EquipMenu {
       return;
     }
     if (this.cat !== 'personaje') this.openCat('personaje');
+    if (this.items[this.index]?.id && tuneKind(this.items[this.index].id!) === k) return; // (ya se ve uno con esos ajustes: Wolffe, 104.ª)
     const i = this.items.findIndex((x) => x.id === k);
     if (i >= 0 && i !== this.index) { this.index = i; this.show(0); }
   }
@@ -225,6 +241,9 @@ export class EquipMenu {
     this.stopPosing();
     this.clearItems();
     this.screen.hidden = true;
+    // en la partida solo queda en la memoria el personaje elegido: los demás que se han mirado se borran (si vuelven a hacer falta,
+    // se descargan otra vez del almacén de la app)
+    for (const k of ON_DEMAND_TROOPERS) releaseTrooper(k);
     this.onClose();
   }
 
@@ -243,11 +262,11 @@ export class EquipMenu {
     if (pt?.open) {
       const cur = pt.current;
       if (cat === 'companeros' && !isSquadKey(cur)) pt.setKind('refuerzo1');
-      else if (cat === 'personaje' && isSquadKey(cur)) pt.setKind(this.items[this.index]?.id ?? 'commando');
+      else if (cat === 'personaje' && isSquadKey(cur)) pt.setKind(tuneKind(this.items[this.index]?.id ?? 'commando'));
     }
   }
 
-  private equippedCharacter(): TrooperModel { const c = this.settings.data.character; return c === 'clone' || c === 'guard' ? c : 'commando'; }
+  private equippedCharacter(): TrooperModel { const c = this.settings.data.character; return c === 'clone' || ON_DEMAND_TROOPERS.includes(c) ? c : 'commando'; }
 
   /** Las opciones de cada apartado (la primera o las primeras disponibles; el resto, siluetas bloqueadas). */
   private build(cat: EquipCat): Item[] {
@@ -287,7 +306,7 @@ export class EquipMenu {
         if (ref) m.calibrateGrip(ref, 0);
         m.group.rotation.y = Math.PI; // de cara a la cámara
         if (locked) silhouette(m.group);
-        return [{ m, phase, freeHands: true, tweak: locked ? undefined : kind }]; // manos tal cual la animación (Víctor), con los retoques de postura
+        return [{ m, phase, freeHands: true, tweak: locked ? undefined : tuneKind(kind) }]; // manos tal cual la animación (Víctor), con los retoques de postura
       };
       const item = (name: string, kind: TrooperModel, locked: boolean, phase: number, id?: TrooperModel): Item => {
         const rigs = one(kind, locked, phase)!;
@@ -297,7 +316,11 @@ export class EquipMenu {
       };
       out.push(item(TROOPER_NAMES.commando, 'commando', false, 0, 'commando'));
       if (trooperReady('clone')) out.push(item(TROOPER_NAMES.clone, 'clone', false, 1.3, 'clone'));
-      if (trooperReady('guard')) out.push(item(TROOPER_NAMES.guard, 'guard', false, 2.1, 'guard')); // (Víctor, 2026-12-16)
+      // Guardia de Coruscant, Comandante Wolffe y soldado de la 104.ª (Víctor, 2026-12-16): se descargan al verlos
+      ON_DEMAND_TROOPERS.forEach((k, i) => {
+        if (trooperReady(k)) out.push(item(TROOPER_NAMES[k], k, false, 2.1 + i * 0.9, k));
+        else out.push({ name: TROOPER_NAMES[k], locked: false, obj: new THREE.Group(), id: k, loading: k });
+      });
       out.push(item('???', 'commando', true, 3.4));
     } else {
       // escuadra de tres clones normales con el E-5 de antes, colocados como en el dibujo de Víctor (vista desde arriba, la cámara abajo):
@@ -383,7 +406,7 @@ export class EquipMenu {
     this.turn.add(it.obj);
     this.slide = from;
     this.nameEl.textContent = it.locked ? '???' : it.name;
-    if (this.poseTuner?.open && it.id) this.poseTuner.setKind(it.id); // con las flechas se ajusta al que se ve
+    if (this.poseTuner?.open && it.id) this.poseTuner.setKind(tuneKind(it.id)); // con las flechas se ajusta al que se ve (Wolffe y el de la 104.ª, con los del guardia)
     this.lock.hidden = !it.locked;
     // barras del arma
     this.statsEl.hidden = !it.stats;
@@ -397,12 +420,18 @@ export class EquipMenu {
     this.btn.textContent = equipped ? 'EQUIPADO' : 'EQUIPAR';
     this.btn.classList.toggle('done', equipped);
     this.btn.disabled = equipped;
+    if (it.loading) {
+      // aún no está: se descarga ahora (se puede equipar en cuanto llegue)
+      this.btn.textContent = 'CARGANDO…';
+      this.btn.disabled = true;
+      this.fetchTrooper(it.loading);
+    }
     this.dots.innerHTML = this.items.map((x, i) => `<i class="${i === this.index ? 'on' : ''}${x.locked ? ' lk' : ''}"></i>`).join('');
   }
 
   private equip() {
     const it = this.items[this.index];
-    if (it.locked || !it.id) return;
+    if (it.locked || !it.id || it.loading) return;
     this.settings.set({ character: it.id });
     setChosenTrooper(it.id);
     this.show(0);
