@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import type { Settings } from '../core/Settings';
 import { CommandoModel, trooperReady } from '../cinematic/actors';
-import { getClip } from '../anim/mixamo';
+import { getClip, loadTrooperClips } from '../anim/mixamo';
 import { blasterModelData, detonatorModelData } from '../weapons/ViewModel';
 import { BLASTER } from '../weapons/Blaster';
 import { EQUIP_POSE, SQUAD_POSE_KEYS, isSquadKey, type PoseKey } from './equipPose';
 import type { PoseTuner } from './PoseTuner';
-import { setChosenTrooper, type TrooperModel } from '../player/commandoModel';
+import { ensureTrooper, setChosenTrooper, TROOPER_NAMES, type TrooperModel } from '../player/commandoModel';
 
 // ============================================================================
 //  MENÚ «EQUIPO» (desde la pantalla principal; nunca en la pausa)
@@ -179,6 +179,19 @@ export class EquipMenu {
   open() {
     this.screen.hidden = false;
     this.openCat('personaje');
+    // el Guardia de Coruscant se descarga la primera vez que hace falta (aquí o si es el elegido al abrir el juego): al llegar,
+    // aparece en PERSONAJE sin mover lo que se está viendo
+    if (!trooperReady('guard')) {
+      void ensureTrooper('guard', import.meta.env.BASE_URL, loadTrooperClips).then((ok) => {
+        if (!ok || this.screen.hidden || this.cat !== 'personaje') return;
+        const seen = this.items[this.index]?.id ?? this.equippedCharacter();
+        const posing = this.poseTuner?.open;
+        this.openCat('personaje');
+        const i = this.items.findIndex((x) => x.id === seen);
+        if (i >= 0 && i !== this.index) { this.index = i; this.show(0); }
+        if (posing) this.poseTuner!.setKind(this.items[this.index]?.id ?? 'commando');
+      });
+    }
   }
 
   /** Modo de pruebas: abre EQUIPO por PERSONAJE con el panel para retocar la postura (el del personaje elegido). */
@@ -234,7 +247,7 @@ export class EquipMenu {
     }
   }
 
-  private equippedCharacter(): TrooperModel { return this.settings.data.character === 'clone' ? 'clone' : 'commando'; }
+  private equippedCharacter(): TrooperModel { const c = this.settings.data.character; return c === 'clone' || c === 'guard' ? c : 'commando'; }
 
   /** Las opciones de cada apartado (la primera o las primeras disponibles; el resto, siluetas bloqueadas). */
   private build(cat: EquipCat): Item[] {
@@ -282,9 +295,10 @@ export class EquipMenu {
         for (const r of rigs) g.add(r.m.group);
         return { name, locked, obj: g, rigs, id };
       };
-      out.push(item('Clon comando', 'commando', false, 0, 'commando'));
-      if (trooperReady('clone')) out.push(item('Soldado Clon Fase 1', 'clone', false, 1.3, 'clone'));
-      out.push(item('???', 'commando', true, 2.1), item('???', 'clone', true, 3.4));
+      out.push(item(TROOPER_NAMES.commando, 'commando', false, 0, 'commando'));
+      if (trooperReady('clone')) out.push(item(TROOPER_NAMES.clone, 'clone', false, 1.3, 'clone'));
+      if (trooperReady('guard')) out.push(item(TROOPER_NAMES.guard, 'guard', false, 2.1, 'guard')); // (Víctor, 2026-12-16)
+      out.push(item('???', 'commando', true, 3.4));
     } else {
       // escuadra de tres clones normales con el E-5 de antes, colocados como en el dibujo de Víctor (vista desde arriba, la cámara abajo):
       // uno detrás a la izquierda mirando a la izquierda, uno delante mirando a la cámara y uno a la derecha mirando adelante-derecha;

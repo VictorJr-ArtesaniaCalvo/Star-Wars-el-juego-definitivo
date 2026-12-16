@@ -153,7 +153,9 @@ const BONES: Record<TrooperModel, {
     thigh: (s) => `${S(s)}upleg`, knee: (s) => `${S(s)}leg`, foot: (s) => `${S(s)}foot`, toe: (s) => `${S(s)}toebase`,
     finger: (s, f, i) => `${S(s)}hand${f === 'little' ? 'pinky' : f}${i}`, thumb: (s, i) => `${S(s)}handthumb${i}`,
   },
+  guard: null!, // el guardia tiene el esqueleto del comando (se rellena justo debajo)
 };
+BONES.guard = BONES.commando;
 function S(s: 'l' | 'r') { return s === 'l' ? 'left' : 'right'; }
 
 export interface TrooperSetup {

@@ -21,7 +21,7 @@ const BLASTER_BRIGHT = 2.2 * 0.9; // el negro del arma un 10 % más oscuro
  *  Se puede cambiar en directo con el panel de ajuste del modo de pruebas. */
 export const HIP = { x: 0.26, y: -0.184, z: -0.624, scale: 0.905, adsLift: 0.102 }; // valores de Víctor (panel de ajuste)
 /** Posición del arma con cada personaje: la del clon de fase I es la misma que la del comando (Víctor la dejó igual); se ajusta aparte con el panel. */
-export const HIP_SETS: Record<TrooperModel, typeof HIP> = { commando: HIP, clone: { ...HIP } };
+export const HIP_SETS: Record<TrooperModel, typeof HIP> = { commando: HIP, clone: { ...HIP }, guard: { ...HIP } };
 
 /**
  * Descarga el modelo del arma del jugador. Primero el DC-17m (public/models/dc17m.glb, «DC-17m» de goreduku, CC-BY 4.0, ver CRÉDITOS.md):
@@ -348,7 +348,7 @@ export class ViewModel {
     return out;
   }
 
-  /** Qué brazos se ven: los del comando o los del clon de fase I (el personaje elegido, o el que se mira en el panel de ajuste). */
+  /** Qué brazos se ven: los del comando, los del clon de fase I o los del guardia (el personaje elegido, o el que se mira en el panel de ajuste). */
   setArmsKind(kind: TrooperModel) {
     if (!commandoModelReady()) return; // sin el comando no hay brazos de modelo (van los de formas sencillas)
     if (kind !== 'commando' && !trooperModelReady(kind)) kind = 'commando';

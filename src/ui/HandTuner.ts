@@ -1,4 +1,5 @@
-import { FP_SETS, FP_STATE, trooperModelReady, type FpSet, type HandSetup, type TrooperModel } from '../player/commandoModel';
+import { ensureTrooper, FP_SETS, FP_STATE, trooperModelReady, type FpSet, type HandSetup, type TrooperModel } from '../player/commandoModel';
+import { loadTrooperClips } from '../anim/mixamo';
 import { HIP_SETS } from '../weapons/ViewModel';
 
 /** Controles de la sección «Granada»: [qué cambia, texto, mín, máx, paso]. */
@@ -106,7 +107,7 @@ export class HandTuner {
     d.innerHTML = `
       <div class="ht-head"><b>AJUSTE DE BRAZOS</b><button data-a="close">✕</button></div>
       <div class="ht-sub">BRAZOS DE</div>
-      <div class="ht-seg"><button data-kind="commando">Comandante</button><button data-kind="clone">Soldado Clon Fase 1</button></div>
+      <div class="ht-seg"><button data-kind="commando">Comandante</button><button data-kind="clone">Soldado Clon Fase 1</button><button data-kind="guard">Guardia de Coruscant</button></div>
       <div class="ht-lock" hidden>🔒 Los brazos del comandante no se pueden retocar: solo para comparar.</div>
       <div class="ht-sub">ARMA</div>
       <div class="ht-gun"></div>
@@ -222,6 +223,11 @@ export class HandTuner {
 
   /** Cambia de brazos (se ven al momento) y enseña sus valores. */
   private setKind(k: TrooperModel) {
+    if (k === 'guard' && !trooperModelReady('guard')) {
+      // el guardia se descarga la primera vez que hace falta: se enseña en cuanto llega
+      void ensureTrooper('guard', import.meta.env.BASE_URL, loadTrooperClips).then((ok) => { if (ok && this.open) this.setKind('guard'); });
+      return;
+    }
     if (k === 'clone' && !trooperModelReady('clone')) k = 'commando';
     this.kind = k;
     this.hooks.setKind(k);
@@ -262,7 +268,7 @@ export class HandTuner {
       dedos: round(g.dedos, 0.01), pulgar: round(g.pulgar, 0.01),
       rifle: { baja: round(g.rifle.baja, 0.002), aparta: round(g.rifle.aparta, 0.002), gira: round(g.rifle.gira, 1) },
     };
-    const text = (this.kind === 'clone' ? 'MANOS CLON ' : 'MANOS ') + JSON.stringify({ arma: gun, tamano: round(FP_HANDS.tamano, 0.01), largo: round(FP_HANDS.largo, 0.01), derecha: r(FP_HANDS.derecha), izquierda: r(FP_HANDS.izquierda), granada });
+    const text = (this.kind === 'clone' ? 'MANOS CLON ' : this.kind === 'guard' ? 'MANOS GUARDIA ' : 'MANOS ') + JSON.stringify({ arma: gun, tamano: round(FP_HANDS.tamano, 0.01), largo: round(FP_HANDS.largo, 0.01), derecha: r(FP_HANDS.derecha), izquierda: r(FP_HANDS.izquierda), granada });
     const out = this.root.querySelector<HTMLTextAreaElement>('.ht-out')!;
     out.value = text;
     const done = () => { btn.textContent = 'Copiado ✓'; setTimeout(() => (btn.textContent = 'Copiar valores'), 1800); };

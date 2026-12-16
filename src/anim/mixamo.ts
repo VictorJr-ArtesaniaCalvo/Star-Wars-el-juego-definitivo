@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CommandoRig, TrooperModel } from '../player/commandoModel';
+import { abelSkeleton, type CommandoRig, type TrooperModel } from '../player/commandoModel';
 
 // ============================================================================
 //  ANIMACIONES DE MIXAMO EN EL CLON COMANDO
@@ -16,6 +16,8 @@ import type { CommandoRig, TrooperModel } from '../player/commandoModel';
 //
 // El clon normal de fase I (personaje elegible en EQUIPO › PERSONAJE) tiene un esqueleto con los nombres de Mixamo: sus animaciones se
 // traducen igual y se guardan aparte, en public/animations/clone/<nombre>.json (`node tools/bake-animations.cjs clone`).
+// El Guardia de Coruscant tiene el esqueleto del comando pero otra postura de partida: public/animations/guard/
+// (`node tools/bake-animations.cjs guard`).
 // ============================================================================
 
 /** Hueso de Mixamo → hueso del comando (nombre «limpio», ver `key` en commandoModel.ts) y el hijo que marca hacia dónde apunta. */
@@ -31,7 +33,7 @@ function pairs(kind: TrooperModel = 'commando'): Pair[] {
   const p = commandoPairs();
   // en el clon, las puntas se llaman «<hueso>end» (lefthandindex3end, lefttoebaseend) en vez de como en Mixamo (LeftHandIndex4, LeftToe_End)
   const child = (m: string, mc: string) => (/4$|_End$/.test(mc) ? `${low(m)}end` : low(mc));
-  return kind === 'commando' ? p : p.map(([m, , mc]) => [m, low(m), mc, mc ? child(m, mc) : null]);
+  return abelSkeleton(kind) ? p : p.map(([m, , mc]) => [m, low(m), mc, mc ? child(m, mc) : null]);
 }
 
 /**
@@ -39,7 +41,7 @@ function pairs(kind: TrooperModel = 'commando'): Pair[] {
  * (agarre del arma, mano al casco, posturas de la cinemática) valga también para el clon normal.
  */
 export function commandoNames(kind: TrooperModel, bones: Record<string, THREE.Bone>): Record<string, THREE.Bone> {
-  if (kind === 'commando') return bones;
+  if (abelSkeleton(kind)) return bones; // (el guardia tiene los mismos nombres que el comando)
   const out: Record<string, THREE.Bone> = { ...bones };
   for (const [m, c, mc, cc] of commandoPairs()) {
     const b = bones[low(m)];
@@ -202,6 +204,8 @@ export async function loadClips(base: string, names: string[], kind: TrooperMode
     } catch (e) { console.warn(`No se pudo cargar la animación «${n}» (${kind})`, e); }
   }));
 }
+/** Las animaciones del juego de un personaje (para los que se descargan solo cuando hacen falta, como el guardia). */
+export const loadTrooperClips = (base: string, kind: TrooperModel) => loadClips(base, ANIM_CLIPS, kind);
 export const getClip = (n: string, kind: TrooperModel = 'commando') => clips.get(clipKey(n, kind));
 export const registerClip = (c: BakedClip, kind: TrooperModel = 'commando') => clips.set(clipKey(c.name, kind), c);
 /** Duración en segundos. */

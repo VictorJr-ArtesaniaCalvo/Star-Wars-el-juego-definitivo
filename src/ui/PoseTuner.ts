@@ -2,7 +2,7 @@ import { EQUIP_POSE, POSE_GROUPS, type PoseKey, type PoseTweak } from './equipPo
 
 // Panel del modo de pruebas para retocar la postura de los personajes de la pantalla EQUIPO (encima de su animación de reposo,
 // que sigue moviéndose): girar cada parte del cuerpo y mover/girar el arma. Un ajuste para el clon comando, otro para el
-// Soldado Clon Fase 1 y uno para cada clon de la escuadra de refuerzos. «Copiar valores» da los números para dejarlos fijos en `EQUIP_POSE` (src/ui/equipPose.ts).
+// Soldado Clon Fase 1, otro para el Guardia de Coruscant y uno para cada clon de la escuadra de refuerzos. «Copiar valores» da los números para dejarlos fijos en `EQUIP_POSE` (src/ui/equipPose.ts).
 
 export interface PoseTunerHooks {
   /** Enseña a este personaje en EQUIPO. */
@@ -17,7 +17,7 @@ export interface PoseTunerHooks {
 
 const ARMA = '__arma';
 const NAMES: Record<PoseKey, string> = {
-  commando: 'Clon comando', clone: 'Soldado Clon Fase 1',
+  commando: 'Clon comando', clone: 'Soldado Clon Fase 1', guard: 'Guardia de Coruscant',
   refuerzo1: 'Detrás izquierda', refuerzo2: 'Agachado delante', refuerzo3: 'Derecha',
 };
 const BONE_FIELDS: Array<[string, number]> = [['Inclinar adelante / atrás (°)', 0], ['Girar (°)', 1], ['Inclinar a los lados (°)', 2]];
@@ -42,7 +42,7 @@ export class PoseTuner {
     d.innerHTML = `
       <div class="ht-head"><b>POSTURA EN EQUIPO</b><button data-a="close">✕</button></div>
       <div class="ht-sub">PERSONAJE</div>
-      <div class="ht-seg"><button data-kind="commando">${NAMES.commando}</button><button data-kind="clone">${NAMES.clone}</button></div>
+      <div class="ht-seg"><button data-kind="commando">${NAMES.commando}</button><button data-kind="clone">${NAMES.clone}</button><button data-kind="guard">${NAMES.guard}</button></div>
       <div class="ht-sub">REFUERZOS</div>
       <div class="ht-seg"><button data-kind="refuerzo1">${NAMES.refuerzo1}</button><button data-kind="refuerzo2">${NAMES.refuerzo2}</button><button data-kind="refuerzo3">${NAMES.refuerzo3}</button></div>
       <div class="ht-sub">VISTA</div>

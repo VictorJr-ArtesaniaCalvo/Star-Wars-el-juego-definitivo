@@ -21,8 +21,8 @@ export interface SettingsData {
   alliesInvincible: boolean;
   /** Modo pruebas: ver a dónde quiere ir cada clon compañero y a qué droide apunta. */
   showAllyTargets: boolean;
-  /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando o el clon normal de fase I. */
-  character: 'commando' | 'clone';
+  /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando, el clon normal de fase I o el Guardia de Coruscant. */
+  character: 'commando' | 'clone' | 'guard';
 }
 
 const KEY = 'geonosis.settings.v1';

@@ -1,7 +1,7 @@
 import type { TrooperModel } from '../player/commandoModel';
 
 // Retoques de la postura de los personajes en la pantalla EQUIPO, encima de su animación de reposo.
-// Uno por personaje (clon comando y Soldado Clon Fase 1, en PERSONAJE) y uno por cada clon de la escuadra (REFUERZOS). Se ajustan en directo con el panel «AJUSTAR POSTURA DE LOS PERSONAJES»
+// Uno por personaje (clon comando, Soldado Clon Fase 1 y Guardia de Coruscant, en PERSONAJE) y uno por cada clon de la escuadra (REFUERZOS). Se ajustan en directo con el panel «AJUSTAR POSTURA DE LOS PERSONAJES»
 // del menú oculto de pruebas (src/ui/PoseTuner.ts); «Copiar valores» da los números para dejarlos fijos aquí.
 // Solo se usan en EQUIPO (las cinemáticas no cambian; decidido con Víctor).
 
@@ -12,7 +12,7 @@ export interface PoseTweak {
   arma: { pos: [number, number, number]; rot: [number, number, number] };
 }
 
-/** A quién se aplica: los dos personajes y los tres clones de la escuadra de refuerzos (1 detrás a la izquierda, 2 agachado delante, 3 a la derecha). */
+/** A quién se aplica: los tres personajes y los tres clones de la escuadra de refuerzos (1 detrás a la izquierda, 2 agachado delante, 3 a la derecha). */
 export type PoseKey = TrooperModel | 'refuerzo1' | 'refuerzo2' | 'refuerzo3';
 export const SQUAD_POSE_KEYS: PoseKey[] = ['refuerzo1', 'refuerzo2', 'refuerzo3'];
 export const isSquadKey = (k: PoseKey) => k.startsWith('refuerzo');
@@ -35,6 +35,7 @@ export const EQUIP_POSE: Record<PoseKey, PoseTweak> = {
     },
     arma: { pos: [-0.026, 0.012, -0.06], rot: [0, 0, 0] },
   },
+  guard: null!, // (justo debajo: de partida, los del comando, que tiene el mismo esqueleto; Víctor los afina con el panel)
   refuerzo1: { huesos: { hips: [-5, 0, 0] }, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } },
   refuerzo2: {
     huesos: {
@@ -46,6 +47,8 @@ export const EQUIP_POSE: Record<PoseKey, PoseTweak> = {
   },
   refuerzo3: { huesos: { hips: [-5, 0, 0] }, arma: { pos: [0, 0, 0], rot: [0, 0, 0] } },
 };
+
+EQUIP_POSE.guard = structuredClone(EQUIP_POSE.commando);
 
 /** Partes del cuerpo que se pueden retocar (nombres de los huesos del comando; en el clon apuntan a los suyos), de padres a hijos. */
 export const POSE_GROUPS: Array<[group: string, parts: Array<[bone: string, label: string]>]> = (() => {

@@ -159,10 +159,10 @@ export const PLAYER_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fir
 export const trooperReady = (k: TrooperModel) => trooperModelReady(k) && PLAYER_CLIPS.every((n) => !!getClip(n, k));
 
 /**
- * Modelo de MI personaje en las cinemáticas: el elegido en EQUIPO › PERSONAJE (el clon comando o el clon normal de fase I).
- * Si el clon normal o sus animaciones no cargaron, el comando.
+ * Modelo de MI personaje en las cinemáticas: el elegido en EQUIPO › PERSONAJE (el clon comando, el clon normal de fase I o el Guardia
+ * de Coruscant). Si el elegido o sus animaciones no cargaron, el comando.
  */
-export const playerTrooper = (): TrooperModel => (chosenTrooper() === 'clone' && trooperReady('clone') ? 'clone' : 'commando');
+export const playerTrooper = (): TrooperModel => { const k = chosenTrooper(); return k !== 'commando' && trooperReady(k) ? k : 'commando'; };
 
 /** Arma que lleva en las manos: el DC-17m (el del jugador) o el E-5 de antes (el de los clones compañeros). */
 export type HeldWeapon = 'dc17m' | 'e5';

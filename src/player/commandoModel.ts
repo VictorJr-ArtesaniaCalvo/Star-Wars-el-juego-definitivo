@@ -14,8 +14,36 @@ import { commandoNames } from '../anim/mixamo';
 // Se usa su versión .fbx (la .gltf trae el esqueleto descolocado) con sus texturas en JPG (color, relieve y brillo del visor, sacadas del .usdz).
 // Mismo sistema, otro esqueleto (nombres de huesos tipo Mixamo).
 
-export type TrooperModel = 'commando' | 'clone';
+// Y el Guardia de Coruscant (public/models/guard.glb: «Phase II Coruscant Guard Trooper», también de Abel, CC-BY-NC 4.0; Víctor,
+// 2026-12-16). Tiene el mismo esqueleto que el comando (mismos nombres de huesos), pero con otra postura de partida en muñecas, dedos
+// y piernas: sus animaciones se traducen aparte (public/animations/guard/). Solo se descarga si es el personaje elegido o al abrir EQUIPO.
+
+export type TrooperModel = 'commando' | 'clone' | 'guard';
+/** ¿Tiene el esqueleto del comando (huesos «Left elbow_06»…)? El comando y el guardia, sí; el clon de fase I usa los nombres de Mixamo. */
+export const abelSkeleton = (k: TrooperModel) => k !== 'clone';
+/** Nombre de cada personaje en el menú. */
+export const TROOPER_NAMES: Record<TrooperModel, string> = { commando: 'Clon comando', clone: 'Soldado Clon Fase 1', guard: 'Guardia de Coruscant' };
 const models: Partial<Record<TrooperModel, { scene: THREE.Object3D; restHeight: number }>> = {};
+
+/** Personajes que se descargan solo cuando hacen falta (archivo dentro de public/). */
+const ON_DEMAND: Partial<Record<TrooperModel, string>> = { guard: 'models/guard.glb' };
+const onDemand = new Map<TrooperModel, Promise<boolean>>();
+/**
+ * Descarga (una sola vez) un personaje que no se carga al empezar, con sus animaciones. Devuelve si está listo.
+ * `loadAnims`: la función que descarga sus animaciones (la de anim/mixamo.ts; se pasa para no enredar los archivos).
+ */
+export function ensureTrooper(id: TrooperModel, base: string, loadAnims: (base: string, kind: TrooperModel) => Promise<unknown>): Promise<boolean> {
+  if (models[id]) return Promise.resolve(true);
+  const file = ON_DEMAND[id];
+  if (!file) return Promise.resolve(false);
+  let p = onDemand.get(id);
+  if (!p) {
+    p = Promise.all([loadTrooperModel(id, base + file), loadAnims(base, id)]).then(([ok]) => ok);
+    p.then((ok) => { if (!ok) onDemand.delete(id); }); // si falló, se puede volver a intentar
+    onDemand.set(id, p);
+  }
+  return p;
+}
 
 /** Descarga un modelo. Si falla, la cinemática usa las figuras provisionales de formas sencillas (y el jugador, los brazos de antes). */
 export async function loadTrooperModel(id: TrooperModel, url: string): Promise<boolean> {
@@ -110,7 +138,9 @@ export function createTrooperRig(id: TrooperModel, height: number, facing = 1, b
   inner.scale.setScalar(height / src.restHeight);
   root.add(inner);
   root.updateMatrixWorld(true);
-  if (bindRest) toBindPose(model);
+  // (solo el clon de fase I: los modelos de Abel —comando y guardia— ya traen la postura de la piel en el archivo; en el guardia,
+  //  calcularla así lo dejaba tumbado, porque su .glb lleva un giro en el nudo de arriba)
+  if (bindRest && abelSkeleton(id) === false) toBindPose(model);
   const box = new THREE.Box3().setFromObject(root, true);
   inner.position.y = -box.min.y; // pies en el suelo
   const bones: Record<string, THREE.Bone> = {};
@@ -286,6 +316,8 @@ export const FP_SETS: Record<TrooperModel, FpSet> = {
     // la granada y el arma (HIP_SETS en ViewModel.ts), como en el comando
     grenade: structuredClone(FP_GRENADE),
   },
+  // Guardia de Coruscant: de partida, los mismos que el comando (mismo autor y proporciones); se afinan con el panel («MANOS GUARDIA»)
+  guard: { hands: structuredClone(FP_HANDS), grenade: structuredClone(FP_GRENADE) },
 };
 
 /** La mano izquierda fuera del rifle: dónde está (`pose`), cuánto pesa frente al agarre del rifle (`w`: 0 = en el rifle, 1 = en `pose`)
@@ -320,7 +352,7 @@ const BASE = {
 /** Brazos en primera persona de un personaje (`kind`: el comando o el clon de fase I; cada uno con sus ajustes en `FP_SETS`). */
 export function createFirstPersonArms(height: number, eye: number, kind: TrooperModel = 'commando'): FirstPersonArms {
   // el clon, en la postura con la que se pegó su piel (como en las cinemáticas); sus huesos, con los nombres del comando
-  const rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height, 1, true);
+  const rig = kind === 'commando' ? createCommandoRig(height) : createTrooperRig(kind, height, 1, true); // (clon y guardia: desde la postura de su piel)
   const b = commandoNames(kind, rig.bones);
   const set = FP_SETS[kind];
   // huesos que se quedan (antebrazos, manos y dedos). En el clon cada malla trae su propia copia de los huesos: se buscan por nombre.
@@ -332,7 +364,7 @@ export function createFirstPersonArms(height: number, eye: number, kind: Trooper
       for (const nm of [`${f}1${s}`, `${f}2${s}`, `${f}3${s}`, `${f}3${s}end`]) if (b[nm]) armKeys.add(key(b[nm].name));
     }
   }
-  const isArm = (name: string) => (kind === 'commando' ? ARM_BONE.test(key(name)) : armKeys.has(key(name)));
+  const isArm = (name: string) => (abelSkeleton(kind) ? ARM_BONE.test(key(name)) : armKeys.has(key(name)));
   for (const m of rig.meshes) {
     // (el clon lleva su propio material: si no, la niebla se quitaría también a los clones de las cinemáticas)
     if (kind !== 'commando') m.material = withLightFloor((m.material as THREE.MeshLambertMaterial).clone());
@@ -386,7 +418,7 @@ export function createFirstPersonArms(height: number, eye: number, kind: Trooper
     const plate = new THREE.Vector3(), pv = new THREE.Vector3();
     let count = 0;
     for (const m of rig.meshes) {
-      // (solo el comando: el clon lleva guantes lisos, sin placa)
+      // (solo el comando: el clon y el guardia llevan guantes lisos, sin placa)
       if (kind !== 'commando' || !(m.material as THREE.MeshLambertMaterial).map || !m.geometry.index) continue;
       const si = m.geometry.attributes.skinIndex as THREE.BufferAttribute, sw = m.geometry.attributes.skinWeight as THREE.BufferAttribute;
       const wi = m.skeleton.bones.findIndex((bn) => bn === wrist || key(bn.name) === key(wrist.name));

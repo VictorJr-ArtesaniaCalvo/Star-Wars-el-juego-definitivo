@@ -41,6 +41,13 @@ de [Abel](https://sketchfab.com/abel76), con licencia
 Modelo aportado por el autor del proyecto. Cambios hechos para el juego (herramienta `tools/convert-commando.py`): las imágenes pasan de PNG a JPG y se quitan las de
 metal/rugosidad/oclusión (de ~9,6 MB a ~3,7 MB); el modelo no se edita. Las posturas (cinemática) y los brazos en primera persona se colocan por código girando sus huesos.
 
+**Guardia de Coruscant** (`public/models/guard.glb`): este trabajo se basa en
+«[Phase II Coruscant Guard Trooper](https://sketchfab.com/3d-models/phase-ii-coruscant-guard-trooper-1e587a3278d4472a8af9aec999c15aa0)»
+de [Abel](https://sketchfab.com/abel76), con licencia
+[CC-BY-NC 4.0](http://creativecommons.org/licenses/by-nc/4.0/) (hay que citar al autor; **no se permite el uso comercial**; ver `public/models/LICENCIA-GUARDIA.txt`).
+Modelo aportado por el autor del proyecto. Cambios hechos para el juego (herramienta `tools/convert-commando.py`): las imágenes pasan de PNG a JPG y se quitan las de
+metal/rugosidad/oclusión; el modelo no se edita. Usa las mismas animaciones de Mixamo, traducidas a su esqueleto (`public/animations/guard/`).
+
 **Animaciones del clon comando** (`public/animations/*.json`; originales en `assets/animaciones/mixamo/*.fbx`): de [Mixamo](https://www.mixamo.com) (Adobe),
 descargadas por el autor del proyecto (solo movimiento, sin personaje, 30 fps): Rifle Run, Rifle Run To Stop, Crouch Rapid Fire, Rifle Kneel To Stand,
 Rifle Idle y Rifle Aiming Idle. Las animaciones de Mixamo se pueden usar gratis en proyectos personales y comerciales (no se pueden redistribuir sueltas).

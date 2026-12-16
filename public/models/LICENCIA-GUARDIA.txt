@@ -1,0 +1,11 @@
+Model Information:
+* title:	Phase II Coruscant Guard Trooper
+* source:	https://sketchfab.com/3d-models/phase-ii-coruscant-guard-trooper-1e587a3278d4472a8af9aec999c15aa0
+* author:	Abel (https://sketchfab.com/abel76)
+
+Model License:
+* license type:	CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)
+* requirements:	Author must be credited. No commercial use.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Phase II Coruscant Guard Trooper" (https://sketchfab.com/3d-models/phase-ii-coruscant-guard-trooper-1e587a3278d4472a8af9aec999c15aa0) by Abel (https://sketchfab.com/abel76) licensed under CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)

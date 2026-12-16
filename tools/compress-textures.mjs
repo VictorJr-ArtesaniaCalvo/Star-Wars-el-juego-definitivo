@@ -60,6 +60,7 @@ const SUELTAS = [
 /** Modelos .glb: [archivo, nivel] (los mapas de relieve, siempre en «fina» y como datos) */
 const MODELOS = [
   ['models/commando.glb', FINA], // parte 1: personaje y brazos
+  ['models/guard.glb', FINA], // personaje elegible: Guardia de Coruscant
   ['models/dc17m.glb', FINA], // parte 3: arma
   ['models/detonator.glb', FINA], // parte 3: granada
   ['models/frigate.glb', FUERTE], // parte 3: fragata (lejos)

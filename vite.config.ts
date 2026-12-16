@@ -22,9 +22,9 @@ export default defineConfig({
         globIgnores: [
           'models/b1-atlas.jpg', 'models/b2-atlas.jpg', 'models/laat-*.jpg', 'models/blaster-color.jpg', 'models/clone/*.jpg',
           'textures/*.jpg', 'particles/atlas.png',
-          'models/commando.glb', 'models/dc17m.glb', 'models/detonator.glb', 'models/frigate.glb', 'models/consular.glb',
+          'models/commando.glb', 'models/guard.glb', 'models/dc17m.glb', 'models/detonator.glb', 'models/frigate.glb', 'models/consular.glb',
         ],
-        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024, // el guardia comprimido ocupa ~11 MB
       },
       manifest: {
         name: 'Geonosis: Última Defensa',
