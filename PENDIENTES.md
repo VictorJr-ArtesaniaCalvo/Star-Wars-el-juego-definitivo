@@ -16,6 +16,9 @@ Lista guardada el 2026-12-14 para ir desarrollándola **poco a poco, por partes 
 ## Escenario y cinemáticas
 - Revisar algunas tomas de la cinemática inicial.
 - ✅ (2026-12-14) Momento del disparo de la segunda cinemática (toma 2 del paso a la arena) bajado de 4 a 2 s.
+- ✅ (2026-12-16) Cinemática inicial: el comando se levanta con «Crouch To Stand With Weapon» y al pasar a primera persona, de espaldas, tiene la postura de EQUIPO. Segunda cinemática (toma 2): el comando dispara con «Gunplay» y a un lado hay un Soldado Clon Fase 1 tras otra caja disparando agachado (la animación de antes).
+- **Clon fase 1 revisando un cadáver** (cuando Víctor lo diga): un Soldado Clon Fase 1 de fondo que revisa un cadáver y se levanta con «Crouch To Stand Without Weapon» (Víctor no dijo aún en qué escena). *(Nota: el archivo está guardado en `assets/animaciones/mixamo/Crouch_To_Stand_Without_Weapon.fbx`, sin traducir; para usarlo, añadirlo a `CLIPS` en `tools/anim-preview/preview.ts` y pasar `node tools/bake-animations.cjs clone`.)*
+- **Muerte de un clon en la recogida final** (no se desarrolla aún): cuando se haga el final de la partida con la recogida de la cañonera dentro de la arena, un Soldado Clon Fase 1 morirá con «Rifle Death». *(Nota: guardado en `assets/animaciones/mixamo/Rifle_Death.fbx`, sin traducir.)*
 
 ## Progresión y personalización
 - Sistema de puntos permanente: al acabar la partida, puntos según las rondas aguantadas.

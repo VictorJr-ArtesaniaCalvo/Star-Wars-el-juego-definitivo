@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { laatPeak } from '../audio/CineSounds';
 import { ARENA_SUN } from '../world/arena/layout';
-import { COMANDO2, VUELO2 } from './script2';
+import { CLON2, COMANDO2, VUELO2 } from './script2';
 import type { ArenaCinematic, Pending } from './ArenaCinematic';
 import { clamp01, lerp, orbitTime } from './arenaCineUtil';
 
@@ -51,6 +51,21 @@ export function ownFire(c: ArenaCinematic, _u: number, every: number) {
   shootBolt(c, from, to, false, Math.random() < 0.6 ? 'droid' : 'ground');
   c.burst = (c.burst + 1) % 3;
   c.nextOwnShot = c.t + (c.burst === 0 ? every * (0.7 + Math.random() * 0.5) : 0.12);
+}
+
+/** Disparos del clon de al lado (ráfagas de 3, rayos azules y su sonido) hacia los B1 del cañón. */
+export function allyFire(c: ArenaCinematic) {
+  const a = c.ally;
+  if (!a || c.t < c.nextAllyShot) return;
+  const b = c.canyonB1[Math.floor(Math.random() * c.canyonB1.length)];
+  const from = a.muzzle(new THREE.Vector3());
+  const to = c.G(b.x + (Math.random() - 0.5) * 0.8, 0.9 + Math.random() * 0.7, b.z);
+  c.d.effects.bolt(from, to);
+  c.pending.push({ at: c.t + from.distanceTo(to) / 170, p: to.clone(), d: to.clone().sub(from).normalize(), kind: Math.random() < 0.5 ? 'droid' : 'ground' });
+  c.d.audio.allyShot(from.x, from.y, from.z);
+  c.allyBurst = (c.allyBurst + 1) % 3;
+  const [lo, hi] = CLON2.cada;
+  c.nextAllyShot = c.t + (c.allyBurst === 0 ? lo + Math.random() * (hi - lo) : 0.13);
 }
 
 /** Disparos de los B1 hacia el comando (fallan y dan en la caja o en el suelo). */

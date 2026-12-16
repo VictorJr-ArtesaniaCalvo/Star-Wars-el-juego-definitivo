@@ -171,7 +171,7 @@ export class Menu {
   }
 
   show(paused: boolean) {
-    this.sub.textContent = paused ? 'EN PAUSA' : 'ÚLTIMA DEFENSA';
+    this.sub.textContent = paused ? 'EN PAUSA' : 'FRENTES DE LA REPÚBLICA';
     this.btnPlay.textContent = paused ? 'CONTINUAR' : 'JUGAR';
     this.btnQuit.hidden = !paused;
     $('btnCredits').hidden = paused; // los agradecimientos, solo en la pantalla principal

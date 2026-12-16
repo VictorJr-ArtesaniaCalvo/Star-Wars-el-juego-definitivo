@@ -1,4 +1,4 @@
-# Geonosis: Última Defensa
+# STAR WARS: Frentes de la República
 
 Juego 3D de defensa por oleadas en primera persona para el navegador, instalable en el iPhone como app (PWA).
 Proyecto personal y experimental.

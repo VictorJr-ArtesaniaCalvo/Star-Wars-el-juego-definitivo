@@ -5,11 +5,12 @@ import { CineSounds } from '../audio/CineSounds';
 import { RAFAGA_ESTATICA, Voices } from '../audio/Voices';
 import type { Effects } from '../weapons/Effects';
 import { B1Walkers, buildCloneLegs, buildFlyingLaat, buildShipTroopers, Commando, CommandoModel, playerTrooper } from './actors';
-import { commandoModelReady } from '../player/commandoModel';
+import { commandoModelReady, tuneKind } from '../player/commandoModel';
+import { EQUIP_POSE } from '../ui/equipPose';
 import { getClip } from '../anim/mixamo';
 import { laatPeak } from '../audio/CineSounds';
 import { arrivalAt, closestPass } from './cineArrival';
-import { COMANDO, DISPAROS_DROIDES, DROIDES, RUMBO_DROIDES, ESTATURA, PIERNAS, SALIDA, TOMAS, VUELO, type Actor, type Camara, type Evento, type Postura, type Punto, type Toma, type Vista } from './script';
+import { COMANDO, DISPAROS_DROIDES, DROIDES, RUMBO_DROIDES, ESTATURA, PIERNAS, SALIDA, TOMAS, VUELO, type Actor, type AnimComando, type Camara, type Evento, type Postura, type Punto, type Toma, type Vista } from './script';
 
 // Reproductor de la cinemática inicial: sigue el guion (script.ts) segundo a segundo.
 // Mueve la cámara, enseña y anima los «actores», lanza sonidos y efectos, y maneja lo que va por encima de la imagen
@@ -367,7 +368,9 @@ export class Cinematic {
     const k = clamp01(u / s.duracion);
     cam.up.set(0, 1, 0);
     if (c.tipo === 'recorrido') {
-      const e = c.suave === false ? k : smooth(k);
+      const w = c.espera ?? 0;
+      const kk = w > 0 ? clamp01((u - w) / Math.max(0.01, s.duracion - w)) : k;
+      const e = c.suave === false ? kk : smooth(kk);
       const crater = terrainHeight(COMANDO.x, COMANDO.z);
       const G = (p: Punto, out: THREE.Vector3) => (c.sobreCrater ? out.set(p[0], crater + p[1], p[2]) : this.ground(p, out));
       const a = G(c.desde.pos, this.v1), b = G(c.hasta.pos, this.v2);
@@ -406,6 +409,7 @@ export class Cinematic {
 
   // ---------- Postura del comando ----------
   private updatePose(s: Toma, u: number) {
+    if (s.animaciones && this.commando instanceof CommandoModel && this.animateCommando(this.commando, s.animaciones, u)) return;
     if (!s.posturas || !this.commando) return;
     // cada valor se interpola entre la última postura que lo fija y la siguiente
     const key = (name: keyof Omit<Postura, 'en'>) => {
@@ -420,6 +424,27 @@ export class Cinematic {
     };
     this.poseNow = { agachado: key('agachado'), asoma: key('asoma'), golpe: key('golpe') };
     this.commando.pose(this.poseNow.agachado, this.poseNow.asoma, this.poseNow.golpe, this.t);
+  }
+
+  /** Animaciones de Mixamo del comando en esta toma (con mezcla de una a otra). Devuelve false si falta alguna (se usan las posturas). */
+  private animateCommando(m: CommandoModel, list: AnimComando[], u: number) {
+    let i = -1;
+    for (let j = 0; j < list.length; j++) if (list[j].en <= u) i = j;
+    if (i < 0) i = 0;
+    const cur = list[i], prev = i > 0 ? list[i - 1] : null;
+    const clip = getClip(cur.clip, m.kind), pclip = prev ? getClip(prev.clip, m.kind) : null;
+    if (!clip || (prev && !pclip)) return false;
+    const tweak = cur.equipo ? EQUIP_POSE[tuneKind(m.kind)] : undefined;
+    const w = prev && cur.mezcla ? smooth(clamp01((u - cur.en) / cur.mezcla)) : 1;
+    const ptweak = prev?.equipo ? 1 : 0, ctweak = cur.equipo ? 1 : 0;
+    const left = (e?: boolean) => (e ? 0 : 1); // en la postura de EQUIPO, la mano izquierda va tal cual la animación
+    if (w >= 1 || !prev) {
+      m.animateBlend({ clip, t: u - cur.en, loop: !!cur.equipo }, null, left(cur.equipo), tweak, ctweak);
+    } else {
+      m.animateBlend({ clip: pclip!, t: u - prev.en, loop: !!prev.equipo }, { clip, t: u - cur.en, loop: !!cur.equipo, w },
+        lerp(left(prev.equipo), left(cur.equipo), w), tweak ?? (prev.equipo ? EQUIP_POSE[tuneKind(m.kind)] : undefined), lerp(ptweak, ctweak, w));
+    }
+    return true;
   }
 
   // ---------- Bucle ----------

@@ -19,7 +19,7 @@ export interface Vista { pos: Punto; mira: Punto }
 
 export type Camara =
   /** La cámara va de una vista a otra (con arranque y frenada suaves). `sobreCrater`: alturas desde el suelo del cráter (no del punto). */
-  | { tipo: 'recorrido'; desde: Vista; hasta: Vista; suave?: boolean; sobreCrater?: boolean }
+  | { tipo: 'recorrido'; desde: Vista; hasta: Vista; suave?: boolean; sobreCrater?: boolean; espera?: number } // `espera`: s quieta al empezar
   /** La cámara gira alrededor de un punto. Ángulos en grados (0 = al este, 90 = al sur). */
   | { tipo: 'orbita'; centro: Punto; radio: number; altura: number; giroDesde: number; giroHasta: number; radioHasta?: number }
   /** La cámara va dentro de la cañonera en vuelo (posiciones dentro de la nave). */
@@ -52,6 +52,11 @@ export type Evento =
 
 /** Postura del comando: agachado (1 = del todo, 0 = de pie) · asoma (0..1) · golpe (0..1 = mano al casco). Entre dos posturas el cambio es suave. */
 export interface Postura { en: number; agachado?: number; asoma?: number; golpe?: number }
+/**
+ * Animación de Mixamo del comando desde el segundo `en` de la toma (en vez de `posturas`). `equipo`: con los retoques de postura de la
+ * pantalla EQUIPO, en bucle y con la mano izquierda tal cual la animación (como allí). `mezcla`: segundos para pasar de la anterior a esta.
+ */
+export interface AnimComando { en: number; clip: string; equipo?: boolean; mezcla?: number }
 
 export interface Toma {
   nombre: string;
@@ -72,6 +77,8 @@ export interface Toma {
   dialogos?: Dialogo[];
   eventos?: Evento[];
   posturas?: Postura[];
+  /** Animaciones de Mixamo del comando (si cargaron; si no, se usan las `posturas`). */
+  animaciones?: AnimComando[];
   /** Ruido grabado del interior de la cañonera: 0 = desde fuera (más lejano y con viento) · 1 = desde dentro (más presente). */
   cabina?: number;
   /** Tomas con la cámara en la cañonera en vuelo: inclinación lateral de la nave en esta toma (grados; si no, la de `VUELO`). */
@@ -283,15 +290,22 @@ export const TOMAS: Toma[] = [
     ],
   },
   {
+    // Se levanta a combatir con «Crouch To Stand» (con arma) y, ya de pie y de espaldas, la cámara se mete en él con la misma
+    // postura de la pantalla EQUIPO («Rifle_Idle_2» con sus retoques; Víctor, 2026-12-16). Antes: 2,3 s y se levantaba por código.
     nombre: '6 · A primera persona',
-    duracion: 2.3,
+    duracion: 4.6,
     fundidoSalida: 0.35,
     actores: ['comando'],
     camara: {
       tipo: 'recorrido',
+      espera: 2.2, // quieta mientras se levanta; luego se mete en él
       desde: { pos: [4.95, 1.9, -10.8], mira: [4.0, 1.3, -14.9] },
       hasta: { pos: [4.0, 1.85, -13.48], mira: [4.0, 1.6, -19.1] },
     },
+    animaciones: [
+      { en: 0, clip: 'Crouch_To_Stand_With_Weapon' },
+      { en: 2.6, clip: 'Rifle_Idle_2', equipo: true, mezcla: 0.5 },
+    ],
     angulo: 60,
     temblor: 0.04,
     posturas: [

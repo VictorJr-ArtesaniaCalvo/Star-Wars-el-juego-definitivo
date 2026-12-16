@@ -56,6 +56,15 @@ export interface Toma2 {
 // ---------- Lugares ----------
 /** El comando en el cañón: tras la caja de cobertura del punto de aparición, mirando al norte (por donde vienen los droides). */
 export const COMANDO2 = { x: 4.0, z: -14.0 };
+/**
+ * Soldado Clon Fase 1 que combate a un lado del comando, tras su propia cobertura, disparando agachado («Crouch_Rapid_Fire», la que
+ * llevaba antes el comando; Víctor, 2026-12-16). Sale en las tomas 2, 3A, 3B y 4. `x`, `z`: dónde está, respecto al comando (m; −x =
+ * oeste, −z = norte). `caja`: dónde está su caja (larga, 0,8 m de alto), también respecto al comando, y su giro (grados).
+ * `cada`: segundos entre ráfagas (de 3 disparos).
+ */
+export const CLON2 = { x: -1.6, z: -4.0, caja: { x: -1.6, z: -5.05, giro: 8 }, cada: [0.6, 1.1] as [number, number] };
+/** El comando en la toma 2: dispara asomándose por encima de la caja («Gunplay»); `desde`: en qué segundo de la animación empieza. */
+export const GUNPLAY2 = { desde: 0.2 };
 /** Droides B1 del tiroteo (tomas 2 y 3), al norte, disparando hacia el comando. */
 export const DROIDES_CAÑON: Array<[number, number]> = [[-4, -43], [1.5, -47], [7, -41], [11.5, -49], [-8.5, -51], [4.5, -55]];
 

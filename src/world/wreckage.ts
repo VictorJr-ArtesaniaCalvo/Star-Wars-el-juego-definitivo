@@ -162,6 +162,14 @@ function weather(g: THREE.BufferGeometry, seed: number, soot = 0.5) {
 }
 
 type CrateKind = 'big' | 'long' | 'small';
+/** Una caja de suministros suelta (solo para ver; sin cuerpo sólido): la usa la cinemática de paso a la arena (cobertura del clon). */
+export function crateMesh(kind: CrateKind, seed = 7): THREE.Mesh {
+  const g = crateGeometry(kind, false, seed);
+  g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, withLightFloor(new THREE.MeshLambertMaterial({ vertexColors: true })));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
 /** Caja de suministros: cuerpo claro, tapa y base grises, postes en las esquinas, franja roja y asa. `open`: con la tapa entreabierta. */
 function crateGeometry(kind: CrateKind, open: boolean, seed: number, dark = false): THREE.BufferGeometry {
   const [cW, cG, cR] = dark ? [DK_BODY, DK_TRIM, DK_STRIPE] : [WHITE, GREY, RED];

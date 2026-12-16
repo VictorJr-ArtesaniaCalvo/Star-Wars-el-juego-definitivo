@@ -35,8 +35,8 @@ export default defineConfig({
         }],
       },
       manifest: {
-        name: 'Geonosis: Última Defensa',
-        short_name: 'Geonosis',
+        name: 'STAR WARS: Frentes de la República',
+        short_name: 'Star Wars FDR',
         description: 'Defensa por oleadas en primera persona. Proyecto personal.',
         lang: 'es',
         display: 'fullscreen',
@@ -48,7 +48,7 @@ export default defineConfig({
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
     }),

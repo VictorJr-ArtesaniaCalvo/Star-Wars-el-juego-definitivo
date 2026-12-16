@@ -8,11 +8,14 @@ import { withLightFloor } from '../world/lightFill';
 import { caveMouth } from '../world/cave';
 import { clipDuration, getClip } from '../anim/mixamo';
 import { ARENA_B } from '../world/arena/layout';
-import { ARENA2, CARRERA, COMANDO2, DROIDES_CAÑON, TOMAS2, VUELO2, type Toma2 } from './script2';
+import { ARENA2, CARRERA, CLON2, COMANDO2, DROIDES_CAÑON, GUNPLAY2, TOMAS2, VUELO2, type Toma2 } from './script2';
+import { trooperModelReady } from '../player/commandoModel';
+import { COMPANEROS } from '../allies/allyConfig';
+import { crateMesh } from '../world/wreckage';
 import type { ArenaCinematic, B1Actor } from './ArenaCinematic';
 import { clamp01, durOf, lerp, orbitTime, RUN_NATURAL, smooth } from './arenaCineUtil';
 import {
-  buildArenaFx, distantFire, droidFires, enemyFire, engineByDistance, flybySound, flyPass, orbitShip, ownFire, showArenaFx,
+  allyFire, buildArenaFx, distantFire, droidFires, enemyFire, engineByDistance, flybySound, flyPass, orbitShip, ownFire, showArenaFx,
 } from './arenaCineFx';
 
 // ============================================================================
@@ -33,6 +36,7 @@ export function buildArenaActors(c: ArenaCinematic) {
   c.clips = {
     run: getClip('Rifle_Run', kind)!, stop: getClip('Rifle_Run_To_Stop', kind)!, crouch: getClip('Crouch_Rapid_Fire', kind)!,
     kneel: getClip('Rifle_Kneel_To_Stand', kind)!, idle: getClip('Rifle_Idle', kind)!, aim: getClip('Rifle_Aiming_Idle', kind)!,
+    gunplay: getClip('Gunplay', kind) ?? getClip('Crouch_Rapid_Fire', kind)!, // (si faltara, la de antes)
   };
   // comando (con el agarre del arma calculado con la postura de disparo agachado)
   const cmd = new CommandoModel(1.85, kind);
@@ -40,6 +44,18 @@ export function buildArenaActors(c: ArenaCinematic) {
   for (const m of cmd.group.children) m.traverse((o) => { o.castShadow = true; });
   root.add(cmd.group);
   c.cmd = cmd;
+  // Soldado Clon Fase 1 a un lado, tras su propia caja, disparando agachado con el E-5 (como los compañeros; Víctor, 2026-12-16)
+  const allyClip = getClip('Crouch_Rapid_Fire', 'clone');
+  if (trooperModelReady('clone') && allyClip) {
+    const ally = new CommandoModel(COMPANEROS.altura, 'clone', 'e5', COMPANEROS.tamanoArma);
+    ally.calibrateGrip(allyClip, 0);
+    for (const m of ally.group.children) m.traverse((o) => { o.castShadow = true; });
+    root.add(ally.group);
+    c.ally = ally;
+    const crate = crateMesh('long', 11);
+    root.add(crate);
+    c.allyCrate = crate;
+  }
   // cuánto avanza «correr y pararse» (al pasar luego a la de reposo, el comando se queda donde frenó)
   cmd.group.position.set(0, 0, 0); cmd.group.rotation.set(0, 0, 0);
   cmd.animateMix({ clip: c.clips.stop, t: clipDuration(c.clips.stop) }, null);
@@ -118,9 +134,11 @@ export function animateShot(c: ArenaCinematic, s: Toma2, u: number, dt: number) 
     }
     case 'combate': {
       c.place(cmd.group, cx, cz, 0);
-      cmd.animateMix({ clip: C.crouch, t: u, loop: true }, null);
+      // se asoma por encima de la caja, dispara y se vuelve a agachar («Gunplay»; antes «Crouch_Rapid_Fire», que ahora lleva el clon)
+      cmd.animateMix({ clip: C.gunplay, t: GUNPLAY2.desde + u }, null);
       showCanyonDroids(c, c.t);
-      ownFire(c, u, 0.55);
+      showAlly(c, c.t);
+      if (cmd.hipsWorld(c.v1).y - c.gh(cx, cz) > 0.75) ownFire(c, u, 0.55); // solo dispara asomado
       enemyFire(c, head(cx, cz), 2.2, 0.1, 0.28);
       // de lado, algo girada hacia el norte: los disparos azules y rojos cruzan la imagen
       c.look(c.G(cx + 3.7, 1.15, cz + 0.7), c.G(cx - 0.4, 1.05, cz - 2.5));
@@ -138,7 +156,10 @@ export function animateShot(c: ArenaCinematic, s: Toma2, u: number, dt: number) 
       const elev = Math.atan2(rel.y, Math.hypot(rel.x, rel.z));
       const az = Math.atan2(-rel.x, -rel.z); // 0 = al frente (norte), + = a su izquierda
       const lookK = smooth((k - 1.0) / 1.2);
-      cmd.animateMix({ clip: C.kneel, t: 0.02 }, { clip: C.crouch, t: 4 + k, loop: true, w: 1 - smooth(k / 0.45) }, {
+      showAlly(c, c.t);
+      // (sale de donde le dejó la toma 2: agachado tras la caja al acabar «Gunplay»)
+      const gp = Math.min(clipDuration(C.gunplay), GUNPLAY2.desde + durOf('combate') + k);
+      cmd.animateMix({ clip: C.kneel, t: 0.02 }, { clip: C.gunplay, t: gp, w: 1 - smooth(k / 0.45) }, {
         helmet: smooth((k - 0.3) / 0.5),
         lookUp: lookK * Math.min(0.8, elev * 0.85),
         lookSide: lookK * Math.max(-0.9, Math.min(0.9, az * 0.6)),
@@ -158,6 +179,7 @@ export function animateShot(c: ArenaCinematic, s: Toma2, u: number, dt: number) 
     }
     case 'respuesta': {
       showCanyonDroids(c, c.t);
+      showAlly(c, c.t);
       orbitShip(c, orbitTime() + u, true);
       distantFire(c, dt);
       // se levanta (la mano baja del casco) y arranca a correr hacia la cueva
@@ -272,6 +294,24 @@ export function idleAfterStop(c: ArenaCinematic, ti: number, _total: number) {
   const w = 1 - smooth(ti / 0.35);
   cmd.animateMix({ clip: C.idle, t: ti, loop: true }, w > 0 ? { clip: C.stop, t: clipDuration(C.stop), w, hips: false } : null);
   c.endAt = { x: end.x, z: end.z, yaw: 0 };
+}
+
+/** El clon de al lado, agachado tras su caja y disparando ráfagas a los B1 (tomas 2 a 4). `t`: segundos para su animación. */
+export function showAlly(c: ArenaCinematic, t: number) {
+  const a = c.ally;
+  if (!a) return;
+  const clip = getClip('Crouch_Rapid_Fire', 'clone');
+  if (!clip) return;
+  const x = COMANDO2.x + CLON2.x, z = COMANDO2.z + CLON2.z;
+  a.group.visible = true;
+  c.place(a.group, x, z, c.yawTo(x, z, x - 0.3, z - 6)); // mirando al norte, un poco hacia los droides
+  a.animateMix({ clip, t: t + 0.37, loop: true }, null);
+  const k = c.allyCrate!;
+  k.visible = true;
+  const kx = COMANDO2.x + CLON2.caja.x, kz = COMANDO2.z + CLON2.caja.z;
+  k.position.set(kx, c.gh(kx, kz) - 0.06, kz);
+  k.rotation.set(0, THREE.MathUtils.degToRad(CLON2.caja.giro), 0);
+  allyFire(c);
 }
 
 /** B1 del tiroteo del cañón, de pie disparando (se balancean un poco). */

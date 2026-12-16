@@ -7,9 +7,9 @@ import { loadBlasterModel, blasterModelData } from '../../src/weapons/ViewModel'
 import { CommandoModel, RIFLE_HOLD } from '../../src/cinematic/actors';
 import { retargetMixamo, clipDuration, type BakedClip } from '../../src/anim/mixamo';
 
-export const CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming'];
+export const CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming', 'Crouch_To_Stand_With_Weapon', 'Gunplay'];
 /** Las que corren «en el sitio» (el avance lo pone la cinemática): sin avance de la cadera. */
-const IN_PLACE = new Set(['Rifle_Run', 'Crouch_Rapid_Fire', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming']);
+const IN_PLACE = new Set(['Rifle_Run', 'Crouch_Rapid_Fire', 'Gunplay', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming']);
 
 const info = document.getElementById('info')!;
 const renderer = new THREE.WebGLRenderer({ antialias: true });

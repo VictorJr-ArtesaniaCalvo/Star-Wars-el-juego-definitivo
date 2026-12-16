@@ -153,7 +153,7 @@ export const DC17_GRIP = new THREE.Vector3(0, -0.17, 0.19);
 export const RIFLE_HOLD = { x: 0.14, y: -0.16, z: -0.34, bajoAgachado: 0.35, bajoDePie: 0.12, largo: 0.7 }; // largo: 70 cm (Víctor), igual que el comandante de la cañonera
 
 /** Las animaciones de Mixamo que usan el jugador en las cinemáticas y los clones del menú EQUIPO. */
-export const PLAYER_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle'];
+export const PLAYER_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Crouch_To_Stand_With_Weapon', 'Gunplay'];
 
 /** ¿Está listo este modelo con todas sus animaciones? */
 export const trooperReady = (k: TrooperModel) => trooperModelReady(k) && PLAYER_CLIPS.every((n) => !!getClip(n, k));
@@ -230,22 +230,37 @@ export class CommandoModel {
     if (tweak) this.tweakRifle(tweak);
   }
 
+  /**
+   * Una animación, o dos mezcladas (`b.w` de 0 a 1: de `a` a `b`), con el arma en la mano derecha y los retoques de postura de EQUIPO
+   * encima (`tweakW` = cuánto, de 0 a 1). La usa la cinemática inicial: se levanta y pasa a la postura de EQUIPO (Víctor, 2026-12-16).
+   */
+  animateBlend(a: { clip: BakedClip; t: number; loop?: boolean }, b: { clip: BakedClip; t: number; loop?: boolean; w: number } | null,
+    leftOnGun = 1, tweak?: PoseTweak, tweakW = 1) {
+    this.rig.reset();
+    applyClip(this.rig, a.clip, a.t, a.loop ?? false);
+    if (b && b.w > 0.001) applyClip(this.rig, b.clip, b.t, b.loop ?? false, Math.min(1, b.w), true);
+    const k = tweak ? Math.min(1, Math.max(0, tweakW)) : 0;
+    if (tweak && k > 0) this.tweakBones(tweak, k);
+    this.holdRifle(leftOnGun);
+    if (tweak && k > 0) this.tweakRifle(tweak, k);
+  }
+
   /** Retoques de la postura (pantalla EQUIPO): cada parte gira encima de la animación, con los ejes del personaje
-   *  (x = adelante/atrás, y = girar, z = a los lados), de padres a hijos. */
-  private tweakBones(tw: PoseTweak) {
+   *  (x = adelante/atrás, y = girar, z = a los lados), de padres a hijos. `k`: cuánto (1 = del todo). */
+  private tweakBones(tw: PoseTweak, k = 1) {
     this.group.updateMatrixWorld(true);
     const m = this.group.matrixWorld;
     const ax = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, -1)].map((v) => v.transformDirection(m));
     for (const name of POSE_ORDER) {
       const r = tw.huesos[name], bone = this.B[name];
       if (!r || !bone) continue;
-      for (let i = 0; i < 3; i++) if (r[i]) turnWorld(bone, ax[i], THREE.MathUtils.degToRad(r[i]));
+      for (let i = 0; i < 3; i++) if (r[i]) turnWorld(bone, ax[i], THREE.MathUtils.degToRad(r[i] * k));
     }
   }
 
   /** El arma, movida y girada respecto a donde la pone la mano derecha (gira alrededor del mango). */
-  private tweakRifle(tw: PoseTweak) {
-    const { pos, rot } = tw.arma;
+  private tweakRifle(tw: PoseTweak, k = 1) {
+    const pos = tw.arma.pos.map((v) => v * k), rot = tw.arma.rot.map((v) => v * k);
     if (!pos.some((v) => v) && !rot.some((v) => v)) return;
     const g = this.gripHand.position;
     const local = new THREE.Matrix4().makeTranslation(pos[0] + g.x, pos[1] + g.y, pos[2] + g.z)

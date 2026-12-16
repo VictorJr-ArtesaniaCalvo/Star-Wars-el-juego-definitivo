@@ -187,7 +187,7 @@ const round = (v: number) => Math.round(v * 1e4) / 1e4;
 // ---------- En el juego ----------
 /** Animaciones que descarga el juego al cargar (public/animations/<nombre>.json). */
 /** Rifle_Idle_2: reposo de los personajes en la pantalla EQUIPO; con Rifle_Idle_3 e Idle_Crouching_Aiming, los tres refuerzos (Víctor). */
-export const ANIM_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming'];
+export const ANIM_CLIPS = ['Rifle_Run', 'Rifle_Run_To_Stop', 'Crouch_Rapid_Fire', 'Rifle_Kneel_To_Stand', 'Rifle_Idle', 'Rifle_Aiming_Idle', 'Rifle_Idle_2', 'Rifle_Idle_3', 'Idle_Crouching_Aiming', 'Crouch_To_Stand_With_Weapon', 'Gunplay'];
 const clips = new Map<string, BakedClip>();
 const clipKey = (n: string, kind: TrooperModel) => { const k = animKind(kind); return k === 'commando' ? n : `${k}/${n}`; }; // (el de la 104.ª, las del guardia)
 

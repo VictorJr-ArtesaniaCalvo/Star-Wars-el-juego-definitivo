@@ -91,12 +91,17 @@ export class ArenaCinematic {
   root: THREE.Group | null = null;
   ship: THREE.Group | null = null;
   cmd: CommandoModel | null = null;
+  /** Soldado Clon Fase 1 que combate al lado (tomas 2 a 4) y su caja; null si su modelo no cargó. */
+  ally: CommandoModel | null = null;
+  allyCrate: THREE.Object3D | null = null;
+  nextAllyShot = 0;
+  allyBurst = 0;
   canyonB1: B1Actor[] = [];
   arenaB1: B1Actor[] = [];
   dekas: DekaActor[] = [];
   arenaFx: THREE.Group | null = null;
   dust: THREE.Points | null = null;
-  clips: Record<'run' | 'stop' | 'crouch' | 'kneel' | 'idle' | 'aim', BakedClip> | null = null;
+  clips: Record<'run' | 'stop' | 'crouch' | 'kneel' | 'idle' | 'aim' | 'gunplay', BakedClip> | null = null;
   path: THREE.Vector3[] = [];
   pathLen: number[] = [];
   runStart = 0;
@@ -251,6 +256,11 @@ export class ArenaCinematic {
       this.d.scene.remove(this.root);
       this.root = null;
       this.cmd = null;
+      this.ally = null;
+      // la caja del clon es solo de esta cinemática: se borra
+      const crate = this.allyCrate as THREE.Mesh | null;
+      if (crate) { crate.geometry.dispose(); (crate.material as THREE.Material).dispose(); }
+      this.allyCrate = null;
     }
     this.d.onEnd(this.endAt);
     void this.fadeEl.offsetWidth;
