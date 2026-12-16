@@ -148,8 +148,10 @@ export const DISPAROS_DROIDES = {
   rafaga: [2, 3] as [number, number], // disparos por ráfaga
   entre: 0.22, // segundos entre disparos de una ráfaga
   espera: [1.4, 3.2] as [number, number], // segundos entre ráfagas de un mismo droide (el primero, algo antes)
-  /** Hacia dónde: hacia la zona del comando (al sur), con este error en metros: los rayos cruzan la imagen en diagonal. */
-  fallo: [0.5, 4] as [number, number],
+  /** Hacia dónde: al frente, hacia donde anda cada droide (Víctor), con este error: metros a los lados y arriba/abajo a `alcance` m. */
+  alcance: 40,
+  fallo: 3,
+  alto: 0.8,
 };
 
 // ---------- Las tomas ----------

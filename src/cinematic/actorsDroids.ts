@@ -29,13 +29,17 @@ export class B1Walkers {
       mesh.rotation.y = Math.PI + a; // el modelo mira a −Z: se gira para que mire hacia donde avanza
       mesh.scale.setScalar(DROID_SCALE.b1); // a su altura real, como en la partida
       this.group.add(mesh);
-      // paso sincronizado (casi la misma fase) y un pequeño vaivén a los lados, como los pelotones de la partida
-      this.list.push({ mesh, bones, x, z, phase: Math.random() * 0.25, speed: B1Walkers.SPEED, sway: Math.random() * 6 });
+      // cada uno con su propio paso (Víctor: no deben pisar todos a la vez), a la misma velocidad para no romper la formación,
+      // y un pequeño vaivén a los lados
+      this.list.push({ mesh, bones, x, z, phase: Math.random() * Math.PI * 2, speed: B1Walkers.SPEED * (0.97 + Math.random() * 0.06), sway: Math.random() * 6 });
     }
     mat.color.multiplyScalar(SILUETA); // más oscuros que en la partida: se leen como siluetas contra la neblina clara
   }
 
   get count() { return this.list.length; }
+
+  /** Hacia dónde andan (en el suelo, longitud 1). */
+  heading(out: THREE.Vector3) { return out.set(this.dirX, 0, this.dirZ); }
 
   /** Boca del rifle del droide `i` (en el mundo). */
   muzzle(i: number, out: THREE.Vector3) {

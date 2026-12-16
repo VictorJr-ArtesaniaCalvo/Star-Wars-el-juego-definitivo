@@ -332,8 +332,8 @@ export class Cinematic {
   }
 
   /**
-   * Toma 4: un tercio del pelotón (elegido al azar) dispara mientras anda, en ráfagas sueltas de 2 o 3 disparos, hacia la zona
-   * del comando, al sur (los rayos rojos cruzan la imagen junto a la cámara). Cada uno espera un rato distinto entre ráfagas.
+   * Toma 4: un tercio del pelotón (elegido al azar) dispara mientras anda, en ráfagas sueltas de 2 o 3 disparos, **hacia donde
+   * anda** (al frente, con algo de error a los lados y en altura; Víctor). Cada uno espera un rato distinto entre ráfagas.
    */
   private droidsFire(u: number) {
     const D = DISPAROS_DROIDES, rnd = (r: [number, number]) => r[0] + Math.random() * (r[1] - r[0]);
@@ -343,12 +343,14 @@ export class Cinematic {
       this.shooters = ids.slice(0, n).map((i) => ({ i, next: 0.4 + Math.random() * 1.6, left: 0 }));
     }
     const cam = this.d.camera.position;
+    const fwd = this.droids!.heading(new THREE.Vector3());
+    const side = new THREE.Vector3(fwd.z, 0, -fwd.x); // a un lado, en el suelo
     for (const s of this.shooters) {
       if (u < s.next) continue;
       if (s.left <= 0) s.left = Math.round(rnd(D.rafaga));
       const from = this.droids!.muzzle(s.i, new THREE.Vector3());
-      const side = (Math.random() < 0.5 ? -1 : 1) * rnd(D.fallo);
-      const to = new THREE.Vector3(COMANDO.x + side, terrainHeight(COMANDO.x, COMANDO.z) + 0.6 + Math.random() * 1.8, COMANDO.z + Math.random() * 4);
+      const to = from.clone().addScaledVector(fwd, D.alcance).addScaledVector(side, (Math.random() * 2 - 1) * D.fallo);
+      to.y += (Math.random() * 2 - 1) * D.alto;
       this.d.effects.enemyBolt(from, to);
       this.d.audio.enemyShot('b1', from.x, from.y, from.z, from.distanceTo(cam));
       s.left--;
