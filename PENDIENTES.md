@@ -71,6 +71,41 @@ Lista guardada el 2026-12-14 para ir desarrollándola **poco a poco, por partes 
 - Rótulo «Oleada X» con una frase por radio, e indicador en el borde de la pantalla de por dónde vienen los enemigos.
 - Marcas de quemado en las coberturas, restos de droides que se quedan un rato y polvo rojizo en las explosiones.
 
+## Normas para modelos 3D y texturas (Víctor, 2026-12-16)
+Ya están en CLAUDE.md y se aplican desde ya a todo lo nuevo: GLB (o glTF; FBX/OBJ se convierten antes), texturas de 1K–2K como máximo, personajes < ~10.000 triángulos y decorado < ~3.000 (avisar si alguno se pasa mucho), reutilizar el mismo modelo con distinto tamaño y giro para llenar escenarios, y créditos de los CC-BY en CRÉDITOS.md.
+
+## Nuevo menú principal: sala de mando con hologramas (Víctor, 2026-12-16)
+Inspiración: el menú de *Galaxy of Heroes* (cada apartado es una mesa dentro de una sala), pero **sin copiarlo**: una sala propia con mesas y hologramas.
+- **Ambientación** (propuesta): el hangar de un destructor de la República, con la cañonera de las cinemáticas aparcada al fondo. Luz tenue, sala casi quieta y pocas cosas moviéndose, para que vaya fluido en el iPhone.
+- **Mesas y apartados**:
+  - Mesa táctica central (la principal): el mapa galáctico en holograma para elegir misión y modo (ver abajo).
+  - Armería: un bláster girando en holograma → armas, granadas y mejoras.
+  - Taquillas: un clon en holograma → skins y mejoras de los clones compañeros.
+  - Terminal de comunicaciones: el reto diario; el holograma parpadea cuando hay uno nuevo.
+  - Registros: récords, logros y medallas.
+  - Ajustes: un icono discreto en una esquina, no una mesa.
+- **Comportamiento**: al tocar una mesa, la cámara se desliza suave hacia ella y el holograma se abre en su menú; un botón vuelve a la vista de la sala. Hologramas sencillos en azul semitransparente con leve parpadeo y líneas de escaneo, baratos de dibujar. Táctil y mando (con el mando se salta de mesa en mesa). Lo que aún no exista, apagado o con «Próximamente».
+- *(Nota: hoy hay pantalla principal con fondo de Geonosis y la pantalla EQUIPO con la sala de tanques de clonación; habrá que decidir con Víctor cómo encajan en la sala nueva.)*
+
+## Mapa galáctico para elegir nivel (Víctor, 2026-12-16)
+- En vez de carteles tipo portada, un **mapa galáctico flotante en holograma** sobre la mesa táctica central.
+- Cada planeta en el mapa (de momento solo Geonosis), unidos por una ruta que crece al añadir mapas. Los planetas aún no desarrollados **no aparecen**.
+- Al tocar un planeta: sus modos de juego disponibles y su mejor récord.
+
+## Nuevo mapa y modo: Umbara (Víctor, 2026-12-16)
+**Al preguntar por lo pendiente, decir solo «Pendiente: nuevo mapa de Umbara con su modo de juego», sin desglosar, hasta que Víctor diga de empezarlo.**
+- **Ambientación**: época de la República. Selva oscura, casi de noche (la penumbra disimula la falta de detalle). Con 3–4 modelos basta: un par de árboles enormes y retorcidos, plantas que brillan y rocas oscuras, más una textura de suelo negro y húmedo. Luz muy baja azulada o morada y niebla espesa (también evita dibujar lo lejano: bueno para el iPhone). Las plantas brillantes iluminan un poco a su alrededor (el toque de Umbara). Destellos de vez en cuando en el cielo que iluminan la escena un instante. Cielo en penumbra con tonos morados y verdosos, quizá con naves pasando; un cielo HDR nocturno o de nubes oscuras de Poly Haven (1K–2K), teñido de morado en el juego.
+- **Modo ataque**: al revés que en Geonosis, aquí se avanza: cruzar la jungla hasta una base enemiga y sabotearla. En vez de oleadas de frente, **emboscadas**: droides que salen de la niebla o por los lados cuando menos se espera.
+- **Estructura**: lineal pero sin parecer un pasillo: tramos estrechos de selva que unen 3–4 claros amplios. En cada claro, una emboscada o un combate; los tramos estrechos sirven para respirar y avanzar. La niebla oculta los límites. En algún claro, un pequeño desvío opcional con recompensa, sin que uno se pierda. Un punto de guardado en cada claro. Final: exterior de la base con una defensa fuerte y luego una sala de mando pequeña donde acaba la misión.
+- **Skins** (dentro de los desbloqueables): Legión 501 (marcas azules) como skin estrella del mapa; desbloqueables Capitán Rex o Fives, soldados ARF y clones de camuflaje verde del 41.
+- **Recursos candidatos** (los revisa y descarga Víctor; comprobar licencia, triángulos y texturas con las normas de arriba):
+  - Clon fase 1 gratis y ligero, para pintarle las marcas de la 501: https://www.cgtrader.com/free-3d-models/character/man/clone-trooper-low-poly-phase-1
+  - Capitán Rex ligero (de pago): https://www.cgtrader.com/3d-models/character/sci-fi-character/captain-rex-c9bf89a1-948c-46e9-86c7-878a23dde387
+  - Árbol retorcido: https://sketchfab.com/3d-models/low-poly-evil-tree-eddfb415b1a043ca97d7d6a7dfe45856
+  - Árbol alienígena: https://sketchfab.com/3d-models/alien-tree-0d48b501eea948d3aa9ea5673ee2225d
+  - Plantas brillantes (Bio Lumina): https://fab.com/s/1ba66ea85082
+  - Setas luminiscentes: https://www.cgtrader.com/free-3d-models/plant/other/luminescent-mushrooms
+
 ## Descartado (no proponer)
 - Sustituir la Lucrehulk por una Acclimator estrellada y quitar el castillo del fondo (Víctor: ignorar; la Lucrehulk y el castillo ya no están).
 - Fogonazo en el cañón al disparar.

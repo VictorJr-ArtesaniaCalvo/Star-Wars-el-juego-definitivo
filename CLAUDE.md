@@ -10,6 +10,14 @@ Detalle técnico completo en **NOTAS.md** (estructura, decisiones, cómo probar)
 - **Pasar fotos antes de subir**; subir (commit + push) solo cuando lo pida. Cada subida a la rama `claude/star-wars-3d-pwa-game-vo2yxm` se publica sola en GitHub Pages: https://victorjr-artesaniacalvo.github.io/Star-Wars-el-juego-definitivo/ (comprobar que la publicación termina bien; a veces GitHub Pages falla y hay que relanzarla).
 - Avisar de lo que no se puede probar aquí (FPS, calor y batería del iPhone; cómo suena el audio).
 
+## Normas para modelos 3D y texturas (Víctor, 2026-12-16; aplicar a todo lo nuevo)
+- Formato: **GLB** (un archivo con modelo y texturas); glTF también vale. Nada de FBX ni OBJ en el juego: si solo viene así, convertirlo a GLB antes.
+- Texturas de **1K o 2K como máximo** (las de 4K se reducen). Luego, comprimidas como las demás (KTX2, `tools/compress-textures.mjs`).
+- Pocos polígonos: personajes < ~10.000 triángulos; vegetación y decorado < ~3.000. **Si uno se pasa mucho, avisar a Víctor antes de usarlo.**
+- Para llenar escenarios, **reutilizar el mismo modelo** varias veces con distinto tamaño y giro, en vez de cargar muchos distintos.
+- Licencia con atribución (p. ej. CC-BY): apuntar autor y enlace en **CRÉDITOS.md**.
+- Planes guardados en PENDIENTES.md: menú principal «sala de mando» con hologramas, mapa galáctico y el mapa de Umbara. **Cuando Víctor pregunte por lo pendiente, Umbara va en una sola línea** («Pendiente: nuevo mapa de Umbara con su modo de juego»), sin desglosar, hasta que diga de empezarlo.
+
 ## Hecho y funcionando
 - Juego completo: oleadas (B1, B2, droideka), bláster con calor, granadas, kits médicos, HUD, brújula, menú, ajustes, créditos, controles táctiles/teclado/mando, 3 calidades gráficas (Baja, Media, Alta; **Ultra quitada del todo** el 2026-12-14 por Víctor: pedía ~100 MB más de memoria gráfica en el iPhone; quien la tenía guardada pasa a Alta).
 - Escenario: cañón con paredes en capas, rocas, agujas, crucero consular estrellado al fondo norte, nave núcleo separatista (bola) lejana al sur, cañonera LAAT estrellada **a tamaño real** (17,69 m) enterrada en un cráter agrandado con surco de arrastre.
