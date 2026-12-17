@@ -83,22 +83,91 @@
   <!-- Menú de inicio / pausa -->
   <button id="updateBtn" type="button" hidden>Hay una versión nueva · <b>toca para actualizar</b></button>
   <div id="tapStart"><div class="tapTitle"><h1>STAR WARS</h1><h2>FRENTES DE LA REPÚBLICA</h2></div><p id="tapHint">TOCA PARA EMPEZAR</p></div>
-  <div id="menu" class="main">
+  <!-- Pantalla principal: sala de mando (src/ui/bridge/). El fondo y el holograma se dibujan en el lienzo del juego; aquí van los
+       rótulos, las zonas que se tocan y los paneles. Antes de que el juego cargue, la imagen va de fondo de esta capa. -->
+  <div id="bridge">
+    <div class="holoZone mesa" id="zoneMesa"></div>
+    <div class="holoZone" id="zoneArmeria"></div>
+    <div class="holoZone" id="zoneTaquillas"></div>
+    <div class="holoTag" id="tagPlanet">GEONOSIS</div>
+    <div class="holoTag" id="tagArmeria">ARMERÍA</div>
+    <div class="holoTag" id="tagTaquillas">TAQUILLAS</div>
+    <button id="bridgeSettings" class="holoBtn" type="button"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L14.9 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.4 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12.9 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg><span>AJUSTES</span></button>
+    <div id="bridgeTitle"><h1>STAR WARS</h1><h2>FRENTES DE LA REPÚBLICA</h2></div>
+    <!-- selección de misión y modo de Geonosis (al tocar la mesa o el holograma) -->
+    <div id="missionPanel" hidden>
+      <div class="mpPlanet">GEONOSIS</div>
+      <div class="mpSub">Borde Exterior · Guerras Clon</div>
+      <div class="mpLabel">MISIÓN</div>
+      <button class="mpCard on" type="button" tabindex="-1"><b>ÚLTIMA DEFENSA</b><span>Defiende el cañón junto a la cañonera derribada y resiste en la arena.</span></button>
+      <div class="mpCard locked"><b>PRÓXIMAMENTE</b></div>
+      <div class="mpLabel">MODO</div>
+      <div class="mpModes"><button class="on" type="button" tabindex="-1">OLEADAS</button><span class="soon">PRÓXIMAMENTE</span></div>
+      <p id="best"></p>
+      <button id="missionPlay" class="big" type="button">JUGAR</button>
+      <button id="missionBack" class="ghost back" type="button">‹ VOLVER</button>
+    </div>
+    <div id="bridgeFoot"><p id="loading">Cargando…</p><p id="crashNote" class="help" hidden></p><p id="build" class="help"></p></div>
+  </div>
+  <div id="menu" hidden>
     <div class="panel" id="mainPanel">
       <h1 id="title">STAR WARS</h1>
       <h2 id="menuSub">FRENTES DE LA REPÚBLICA</h2>
-      <p id="loading">Cargando…</p>
       <div id="menuButtons" hidden>
-        <button id="btnPlay" class="big">JUGAR</button>
-        <button id="btnEquip" class="ghost">EQUIPO</button>
+        <button id="btnPlay" class="big">CONTINUAR</button>
         <button id="btnSettings" class="ghost">AJUSTES</button>
-        <button id="btnCredits" class="ghost">AGRADECIMIENTOS</button>
-        <button id="btnQuit" class="ghost" hidden>ABANDONAR PARTIDA</button>
+        <button id="btnQuit" class="ghost">ABANDONAR PARTIDA</button>
       </div>
-      <p id="best" class="help" hidden></p>
+    </div>
 
-      <div id="testPanel" hidden>
-        <div class="testTitle">MODO DE PRUEBAS</div>
+    <!-- Ajustes (desde la pantalla principal o desde la pausa) -->
+    <div class="panel" id="settingsPanel" hidden>
+      <div class="screenHead"><button id="btnSettingsBack" class="ghost back">‹ VOLVER</button><h1 class="screenTitle">AJUSTES</h1></div>
+      <div id="settings">
+        <div class="sliders">
+        <label>Sensibilidad al apuntar
+          <span id="sensVal"></span>
+          <input id="sens" type="range" min="0.3" max="3" step="0.1" />
+        </label>
+        <label>Volumen general
+          <span id="volVal"></span>
+          <input id="vol" type="range" min="0" max="1" step="0.05" />
+        </label>
+        <label>Música
+          <span id="musicVal"></span>
+          <input id="musicVol" type="range" min="0" max="1" step="0.05" />
+        </label>
+        <label>Efectos
+          <span id="sfxVal"></span>
+          <input id="sfxVol" type="range" min="0" max="1" step="0.05" />
+        </label>
+        </div>
+        <div class="row">
+          <span>Calidad gráfica</span>
+          <div id="quality" class="seg">
+            <button data-q="low">Baja</button>
+            <button data-q="medium">Media</button>
+            <button data-q="high">Alta</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <span>Ayuda al apuntar (táctil)</span>
+          <div id="assist" class="seg">
+            <button data-a="1">Sí</button>
+            <button data-a="0">No</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnCredits" class="ghost">AGRADECIMIENTOS</button>
+      <p id="help" class="help"></p>
+    </div>
+  </div>
+
+  <!-- Modo de pruebas (5 toques en el título de la sala de mando o del menú de pausa) -->
+  <div id="testScreen" hidden>
+      <div id="testPanel">
+        <div class="testHead"><div class="testTitle">MODO DE PRUEBAS</div><button id="btnTestClose" class="ghost">CERRAR ✕</button></div>
         <div class="row">
           <span>Ronda</span>
           <div class="stepper">
@@ -157,53 +226,8 @@
           <div id="allyTargetOpt" class="seg"><button data-v="1">Sí</button><button data-v="0">No</button></div>
         </div>
       </div>
-
-      <p id="crashNote" class="help" hidden></p>
-      <p id="build" class="help" style="opacity:.55;font-size:11px"></p>
-    </div>
-
-    <!-- Ajustes (desde la pantalla principal o desde la pausa) -->
-    <div class="panel" id="settingsPanel" hidden>
-      <div class="screenHead"><button id="btnSettingsBack" class="ghost back">‹ VOLVER</button><h1 class="screenTitle">AJUSTES</h1></div>
-      <div id="settings">
-        <div class="sliders">
-        <label>Sensibilidad al apuntar
-          <span id="sensVal"></span>
-          <input id="sens" type="range" min="0.3" max="3" step="0.1" />
-        </label>
-        <label>Volumen general
-          <span id="volVal"></span>
-          <input id="vol" type="range" min="0" max="1" step="0.05" />
-        </label>
-        <label>Música
-          <span id="musicVal"></span>
-          <input id="musicVol" type="range" min="0" max="1" step="0.05" />
-        </label>
-        <label>Efectos
-          <span id="sfxVal"></span>
-          <input id="sfxVol" type="range" min="0" max="1" step="0.05" />
-        </label>
-        </div>
-        <div class="row">
-          <span>Calidad gráfica</span>
-          <div id="quality" class="seg">
-            <button data-q="low">Baja</button>
-            <button data-q="medium">Media</button>
-            <button data-q="high">Alta</button>
-          </div>
-        </div>
-        <div class="row" style="margin-top:10px">
-          <span>Ayuda al apuntar (táctil)</span>
-          <div id="assist" class="seg">
-            <button data-a="1">Sí</button>
-            <button data-a="0">No</button>
-          </div>
-        </div>
-      </div>
-
-      <p id="help" class="help"></p>
-    </div>
   </div>
+
 
   <!-- Equipo (solo desde la pantalla principal): menú fijo a la izquierda (personaje, armas, arrojadizos, refuerzos), el modelo 3D en el
        centro con las flechas a sus lados y EQUIPAR debajo, y a la derecha el nombre y las barras (src/ui/EquipMenu.ts) -->
@@ -216,6 +240,7 @@
       <button class="ghost" data-cat="armas">ARMAS</button>
       <button class="ghost" data-cat="arrojadizos">ARROJADIZOS</button>
       <button class="ghost" data-cat="companeros">REFUERZOS</button>
+      <button class="ghost soon" data-soon="mejoras">MEJORAS <small>PRÓXIMAMENTE</small></button>
     </nav>
     <div id="equipCenter">
       <h1 id="equipTitle" class="screenTitle"></h1>
@@ -317,9 +342,11 @@
         <p>Disparos de los droides y del bláster: recortes de un audio con sonidos de Star Wars aportado por el autor del proyecto (propiedad de Lucasfilm Ltd. / Disney). Ambiente y granadas: sintetizados por código.</p>
         <p><b>Música:</b> «Separatist March», aportada por el autor del proyecto (autoría y derechos por confirmar).</p>
         <h3>Agradecimientos</h3>
-        <p>Gracias a <b>Mind Mulch for The Masses</b>, a <b>Abel</b>, a <b>Admiral Tributon</b>, a <b>goreduku</b>, a <b>zakeriiino</b>, a <b>A308 Digital</b>, a <b>PokCat</b>, a <b>Digital Sock</b> y a <b>Léonard Doye (Leoskateman)</b> por compartir sus modelos 3D con licencia libre, y a todas las personas que mantienen las librerías de código abierto con las que está hecho este juego.</p>
+        <p>Gracias a <b>Mind Mulch for The Masses</b>, a <b>Abel</b>, a <b>Admiral Tributon</b>, a <b>goreduku</b>, a <b>zakeriiino</b>, a <b>A308 Digital</b>, a <b>PokCat</b>, a <b>Digital Sock</b> y a <b>Léonard Doye (Leoskateman)</b> por compartir sus modelos 3D con licencia libre, a <b>Anderson Mancini</b> por su material holográfico, y a todas las personas que mantienen las librerías de código abierto con las que está hecho este juego.</p>
         <h3>Tecnología</h3>
         <p>Three.js · Rapier · Yuka · Howler.js · nipplejs · Vite</p>
+        <p><b>Holograma de la sala de mando</b><br>Basado en «<a href="https://github.com/ektogamat/threejs-vanilla-holographic-material" target="_blank" rel="noopener">HolographicMaterial (Three.js)</a>» de
+          <b>Anderson Mancini</b>, licencia <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT</a>. Cambios: un solo color azul, relieve del planeta, interferencias y líneas de escaneo propias.</p>
         <p class="small">Star Wars, Geonosis y sus personajes y vehículos son marcas y propiedad de Lucasfilm Ltd. / Disney. Este juego es un proyecto de aficionado, personal y experimental, sin relación con Lucasfilm ni Disney.</p>
       </div>
       <button id="btnCreditsBack" class="big">VOLVER</button>

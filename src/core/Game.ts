@@ -149,7 +149,7 @@ export class Game {
     this.input = new InputManager(canvas, document.getElementById('touch')!);
     this.menu = new Menu(this.settings, {
       onPlay: () => (this.mode === 'paused' ? this.resume() : this.playFromMenu()),
-      onEquip: () => { if (this.mode !== 'menu' && this.mode !== 'gameover') return; this.menu.hide(); this.equip.open(); },
+      onEquip: (group) => { if (this.mode !== 'menu' && this.mode !== 'gameover') return; this.menu.hide(); this.equip.open(group); },
       onTunePose: () => { if (this.mode !== 'menu' && this.mode !== 'gameover') return; this.menu.hide(); this.equip.openPoseTuner(); },
       onTuneHands: () => dbg.openHandTuner(this),
       onTuneVoice: () => { this.audio.resume(); void dbg.loadPanels(this).then((p) => p.voiceTuner.show()); },
@@ -499,6 +499,9 @@ export class Game {
     if (this.equip.rendering) {
       this.equip.render(this.renderer, dt); // pantalla EQUIPO: su propia escena (el modelo elegido girando)
       this.dirty = true; // al volver, se redibuja la partida
+    } else if (this.menu.bridge.visible) {
+      this.menu.bridge.render(this.renderer, dt); // sala de mando: el fondo y el holograma
+      this.dirty = true;
     } else if (this.dirty) {
       this.renderFrame();
       this.dirty = false;

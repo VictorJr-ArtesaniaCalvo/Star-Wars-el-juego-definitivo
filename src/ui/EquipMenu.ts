@@ -19,6 +19,13 @@ import { ensureTrooper, ON_DEMAND_TROOPERS, releaseTrooper, setChosenTrooper, TR
 // ============================================================================
 
 export type EquipCat = 'armas' | 'arrojadizos' | 'personaje' | 'companeros';
+/** Desde la sala de mando se entra por la ARMERÍA (armas, arrojadizos y mejoras, aún «Próximamente») o por las TAQUILLAS
+ *  (personajes y refuerzos): cada una enseña solo sus apartados. */
+export type EquipGroup = 'armeria' | 'taquillas';
+const GROUPS: Record<EquipGroup, { title: string; cats: EquipCat[]; soon: string[] }> = {
+  armeria: { title: 'ARMERÍA', cats: ['armas', 'arrojadizos'], soon: ['mejoras'] },
+  taquillas: { title: 'TAQUILLAS', cats: ['personaje', 'companeros'], soon: [] },
+};
 
 const TITLES: Record<EquipCat, string> = { armas: 'ARMAS', arrojadizos: 'ARROJADIZOS', personaje: 'PERSONAJE', companeros: 'REFUERZOS' };
 /** Tamaño del E-5 de los clones compañeros (REFUERZOS) respecto al normal: un 20 % más pequeño (Víctor). Sus manos van tal cual
@@ -177,10 +184,14 @@ export class EquipMenu {
     this.stage.addEventListener('pointercancel', up);
   }
 
-  /** Abre el menú EQUIPO, siempre por PERSONAJE. */
-  open() {
+  /** Abre la Armería (por ARMAS) o las Taquillas (por PERSONAJE). */
+  open(group: EquipGroup = 'taquillas') {
+    const g = GROUPS[group];
     this.screen.hidden = false;
-    this.openCat('personaje');
+    document.querySelector<HTMLElement>('#equipNav .equipNavTitle')!.textContent = g.title;
+    document.querySelectorAll<HTMLButtonElement>('#equipNav [data-cat]').forEach((b) => (b.hidden = !g.cats.includes(b.dataset.cat as EquipCat)));
+    document.querySelectorAll<HTMLButtonElement>('#equipNav [data-soon]').forEach((b) => (b.hidden = !g.soon.includes(b.dataset.soon!)));
+    this.openCat(g.cats[0]);
   }
 
   /**
@@ -211,7 +222,7 @@ export class EquipMenu {
 
   /** Modo de pruebas: abre EQUIPO por PERSONAJE con el panel para retocar la postura (el del personaje elegido). */
   openPoseTuner() {
-    this.open();
+    this.open('taquillas');
     this.screen.classList.add('posing');
     this.holdYaw = true;
     this.yaw = 0;

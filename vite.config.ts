@@ -16,7 +16,7 @@ export default defineConfig({
       registerType: 'prompt', // la versión nueva se instala cuando Víctor toca el aviso (nunca en mitad de una partida)
       includeAssets: ['apple-touch-icon.png', 'favicon.png'],
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,jpg,svg,wasm,glb,ktx2,mp3,ogg,bin,json}'],
+        globPatterns: ['**/*.{js,css,html,png,jpg,webp,svg,wasm,glb,ktx2,mp3,ogg,bin,json}'],
         // las imágenes y modelos que tienen versión comprimida (.ktx2 / .ktx2.glb) no se guardan para jugar sin conexión:
         // solo se descargan si la comprimida fallara
         globIgnores: [

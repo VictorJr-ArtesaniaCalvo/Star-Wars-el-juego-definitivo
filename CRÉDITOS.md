@@ -3,6 +3,10 @@
 ## Código y librerías
 Three.js, Rapier, Yuka, Howler.js, nipplejs, Vite y el transcodificador Basis Universal de Binomial para las texturas comprimidas (`public/basis/`, incluido en Three.js) (todas con licencias libres).
 
+**Material holográfico** (holograma del planeta en la sala de mando, `src/ui/bridge/holoMaterial.ts`): adaptado de «HolographicMaterial» para Three.js de **Anderson Mancini** — https://github.com/ektogamat/threejs-vanilla-holographic-material — licencia **MIT** (© 2023 Anderson Mancini). Cambios: un solo color azul cian (sin los toques de otros colores), bordes más brillantes, líneas de escaneo propias, relieve con imagen o rejilla, interferencias y corrección del cálculo de posición.
+
+**Imágenes del menú**: fondo de la sala de mando (`assets/menu/portada.png` → `public/menu/portada.webp`) e icono «FDR» (`assets/icono/icono.png`), aportados por el autor del proyecto.
+
 ## Gráficos
 Texturas del terreno, rocas, droideka y efectos: generados por código en este proyecto (originales).
 

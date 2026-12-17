@@ -22,7 +22,7 @@ Proyecto personal y experimental.
 
 ## Equipo
 
-En la pantalla principal, **EQUIPO** abre un menú a la izquierda con el personaje (sale primero), las armas, los arrojadizos y los refuerzos (compañeros). Cada opción se ve en 3D girando (se gira con el dedo y se pasa a la siguiente deslizando o con las flechas). Lo que aún no está sale en silueta con un candado y «PRÓXIMAMENTE». De momento se puede elegir el personaje (clon comando o clon de fase I), que sale en las cinemáticas; la elección se guarda.
+La pantalla principal es la **sala de mando** de una nave de la República, con Geonosis en las ventanas y un holograma del planeta sobre la mesa. Toca la **mesa o el holograma** para elegir misión y modo (con tu mejor ronda) y JUGAR; el foso de consolas de la izquierda es la **Armería** (armas y arrojadizos) y el de la derecha las **Taquillas** (personajes y refuerzos); **Ajustes** está arriba a la izquierda (y desde ahí, los agradecimientos). Con mando: ← → ↑ ↓ para elegir, A para abrir y B para volver. En la Armería y las Taquillas cada opción se ve en 3D girando (se gira con el dedo y se pasa a la siguiente deslizando o con las flechas). Lo que aún no está sale en silueta con un candado y «PRÓXIMAMENTE». De momento se puede elegir el personaje, que sale en las cinemáticas y en primera persona; la elección se guarda.
 
 ## Cinemática inicial
 
@@ -74,7 +74,7 @@ Tiene una luz verde y una marca verde en la brújula; dura 20 s en el suelo (par
 
 ## Menú oculto de pruebas
 
-En el menú de inicio, toca 5 veces seguidas el título «GEONOSIS». Permite elegir la ronda (con botones rápidos: 1, 4 · B2, 7 · Deka, 10, 15, 20), ser invencible (JUGAR sigue poniendo la cinemática), y ver los FPS. El sonido va siempre en calidad «ligera» (ocupa menos memoria).
+En la sala de mando (o en la pausa), toca 5 veces seguidas el título «STAR WARS». Permite elegir la ronda (con botones rápidos: 1, 4 · B2, 7 · Deka, 10, 15, 20), ser invencible (JUGAR sigue poniendo la cinemática), y ver los FPS. El sonido va siempre en calidad «ligera» (ocupa menos memoria).
 En plena partida, en la pausa, el botón «IR A LA RONDA N AHORA» salta a esa ronda sin reiniciar (vida y granadas al máximo).
 Las partidas con estas opciones no cuentan para el récord.
 

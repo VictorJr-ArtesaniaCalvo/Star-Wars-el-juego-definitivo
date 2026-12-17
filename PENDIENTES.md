@@ -88,12 +88,13 @@ Inspiración: el menú de *Galaxy of Heroes* (cada apartado es una mesa dentro d
   - Registros: récords, logros y medallas.
   - Ajustes: un icono discreto en una esquina, no una mesa.
 - **Comportamiento**: al tocar una mesa, la cámara se desliza suave hacia ella y el holograma se abre en su menú; un botón vuelve a la vista de la sala. Hologramas sencillos en azul semitransparente con leve parpadeo y líneas de escaneo, baratos de dibujar. Táctil y mando (con el mando se salta de mesa en mesa). Lo que aún no exista, apagado o con «Próximamente».
-- *(Nota: hoy hay pantalla principal con fondo de Geonosis y la pantalla EQUIPO con la sala de tanques de clonación; habrá que decidir con Víctor cómo encajan en la sala nueva.)*
+- ✅ (2026-12-17, primera versión; sustituye a lo anterior del menú, según el encargo de Víctor) **Sala de mando hecha**: fondo de Víctor (puente de mando con Geonosis en las ventanas y la mesa holográfica en primer plano), holograma de Geonosis sobre el proyector de la mesa (planeta con anillo de puntitos, cono de luz con motas, flota, gira e interferencias), pantallas y luces que parpadean suave, **mesa** = selección de misión y modo con el récord (acercándose a la mesa), **foso izquierdo = Armería** (armas, arrojadizos; mejoras «Próximamente»), **foso derecho = Taquillas** (personajes y refuerzos), **Ajustes** arriba a la izquierda (desde ahí, agradecimientos), mando y teclado, sonidos al seleccionar y abrir. La pantalla EQUIPO (sala de clonación) se queda como interior de la Armería y las Taquillas. ⏳ Falta: la imagen `geonosis.webp` para el relieve del planeta (hoy, rejilla de líneas), que Víctor lo pruebe en el iPhone, hologramas propios de la Armería (bláster) y las Taquillas (clon), terminal de comunicaciones (reto diario) y registros (récords, logros).
 
 ## Mapa galáctico para elegir nivel (Víctor, 2026-12-16)
 - En vez de carteles tipo portada, un **mapa galáctico flotante en holograma** sobre la mesa táctica central.
 - Cada planeta en el mapa (de momento solo Geonosis), unidos por una ruta que crece al añadir mapas. Los planetas aún no desarrollados **no aparecen**.
 - Al tocar un planeta: sus modos de juego disponibles y su mejor récord.
+- ✅ (2026-12-17) En parte: el holograma de la mesa es Geonosis (solo, de momento) y al tocarlo salen su misión, su modo (Oleadas) y su mejor ronda. El planeta holográfico es reutilizable (`HoloPlanet`): otro planeta (Umbara…) se crea con unas pocas opciones. ⏳ Falta: varios planetas unidos por una ruta cuando haya más mapas.
 
 ## Nuevo mapa y modo: Umbara (Víctor, 2026-12-16)
 **Al preguntar por lo pendiente, decir solo «Pendiente: nuevo mapa de Umbara con su modo de juego», sin desglosar, hasta que Víctor diga de empezarlo.**
