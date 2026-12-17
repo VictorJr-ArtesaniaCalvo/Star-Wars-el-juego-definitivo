@@ -7,13 +7,12 @@ import { withDroidWear } from '../enemies/droidWear';
 import { withLightFloor } from '../world/lightFill';
 import { caveMouth } from '../world/cave';
 import { clipDuration, getClip } from '../anim/mixamo';
-import { ARENA_B } from '../world/arena/layout';
 import { ARENA2, CARRERA, CLON2, COMANDO2, DROIDES_CAÑON, GUNPLAY2, TOMAS2, VUELO2, type Toma2 } from './script2';
 import { trooperModelReady } from '../player/commandoModel';
 import { COMPANEROS } from '../allies/allyConfig';
 import { crateMesh } from '../world/wreckage';
 import type { ArenaCinematic, B1Actor } from './ArenaCinematic';
-import { clamp01, durOf, lerp, orbitTime, RUN_NATURAL, smooth } from './arenaCineUtil';
+import { arena2, clamp01, durOf, lerp, orbitTime, RUN_NATURAL, smooth } from './arenaCineUtil';
 import {
   allyFire, buildArenaFx, distantFire, droidFires, enemyFire, engineByDistance, flybySound, flyPass, orbitShip, ownFire, showArenaFx,
 } from './arenaCineFx';
@@ -223,7 +222,7 @@ export function animateShot(c: ArenaCinematic, s: Toma2, u: number, dt: number) 
       break;
     }
     case 'tunel': {
-      const A = ARENA2.tunel;
+      const A = arena2().tunel;
       const z = lerp(A.desde, A.hasta, u / s.duracion);
       const speed = (A.desde - A.hasta) / s.duracion;
       c.place(cmd.group, A.x, z, 0);
@@ -233,27 +232,27 @@ export function animateShot(c: ArenaCinematic, s: Toma2, u: number, dt: number) 
       const phase = (u * speed / RUN_NATURAL * 1.15) / clipDuration(C.run) * 2;
       if (Math.floor(phase) !== Math.floor(c.stepPhase)) c.sounds.echoStep(0.9);
       c.stepPhase = phase;
-      c.look(new THREE.Vector3(A.x + 0.55, 1.45, z + 3.1), new THREE.Vector3(0, 1.5, ARENA_B - 8));
+      c.look(new THREE.Vector3(A.x + 0.55, 1.45, z + 3.1), new THREE.Vector3(...A.mira));
       showArenaFx(c, dt);
       showArenaB1(c, 0, false);
       break;
     }
     case 'arena': {
-      const e = smooth(u / s.duracion);
-      c.look(new THREE.Vector3(lerp(-37, -30, e), lerp(27, 23.5, e), lerp(38, 33, e)), new THREE.Vector3(lerp(0, 2, e), 0, lerp(3, 0, e)));
+      const e = smooth(u / s.duracion), A = arena2().aerea;
+      c.look(new THREE.Vector3(...A.desde).lerp(c.v1.set(...A.hasta), e), new THREE.Vector3(...A.miraDesde).lerp(c.v2.set(...A.miraHasta), e));
       showArenaFx(c, dt);
       showArenaB1(c, 0, false);
       break;
     }
     case 'droides': {
-      const A = ARENA2;
+      const A = arena2();
       c.place(cmd.group, A.tunel.x, A.frena, 0);
       cmd.setShade(1);
       const stopDur = clipDuration(C.stop);
       if (u < stopDur) cmd.animateMix({ clip: C.stop, t: u }, null);
       else idleAfterStop(c, u - stopDur, u);
       showArenaB1(c, u, true);
-      c.look(new THREE.Vector3(A.tunel.x + 0.9, 1.75, A.frena + 1.6), new THREE.Vector3(0, 1.2, 30));
+      c.look(new THREE.Vector3(A.tunel.x + 0.9, 1.75, A.frena + 1.6), new THREE.Vector3(...A.mira.droides));
       showArenaFx(c, dt);
       break;
     }
@@ -269,7 +268,8 @@ export function animateShot(c: ArenaCinematic, s: Toma2, u: number, dt: number) 
       } else idleAfterStop(c, tDroides - stopDur + T, tDroides + T);
       showArenaB1(c, tDroides + T, true);
       const P = dekaUpdate(c, T);
-      if (s.id === 'dekas') c.look(new THREE.Vector3(end.x + 1.5, 1.3, end.z + 2.3), new THREE.Vector3(1.5, 0.6, 28));
+      const M = arena2().mira;
+      if (s.id === 'dekas') c.look(new THREE.Vector3(end.x + 1.5, 1.3, end.z + 2.3), new THREE.Vector3(...M.dekas));
       else if (s.id === 'escudos') {
         // primer plano del primer droideka; el otro, detrás y desenfocado por la distancia
         const p0 = P[0], toCmd = new THREE.Vector3(end.x - p0.x, 0, end.z - p0.z).normalize();
@@ -277,7 +277,7 @@ export function animateShot(c: ArenaCinematic, s: Toma2, u: number, dt: number) 
         const cam = p0.clone().addScaledVector(toCmd, 3.6).addScaledVector(side, -1.2);
         cam.y = 1.15;
         c.look(cam, new THREE.Vector3(p0.x, 0.92, p0.z).addScaledVector(side, 0.25));
-      } else c.look(new THREE.Vector3(end.x + 1.2, 1.7, end.z + 2.4), new THREE.Vector3(1.5, 1.0, 29));
+      } else c.look(new THREE.Vector3(end.x + 1.2, 1.7, end.z + 2.4), new THREE.Vector3(...M.cierre));
       showArenaFx(c, dt);
       break;
     }
@@ -327,7 +327,7 @@ export function showCanyonDroids(c: ArenaCinematic, t: number) {
 /** B1 de la arena: de espaldas; a partir de su segundo `gira` se vuelven hacia el comando, dando unos pasos y subiendo el arma. */
 export function showArenaB1(c: ArenaCinematic, u: number, turning: boolean) {
   const end = c.stopEnd();
-  ARENA2.b1.forEach((p, i) => {
+  arena2().b1.forEach((p, i) => {
     const b = c.arenaB1[i];
     b.mesh.visible = true;
     const k = turning ? smooth((u - p.gira) / 0.6) : 0;
@@ -344,7 +344,7 @@ export function showArenaB1(c: ArenaCinematic, u: number, turning: boolean) {
 
 /** Droidekas: ruedan hasta su sitio, frenan, se despliegan y encienden el escudo. Devuelve dónde están. */
 export function dekaUpdate(c: ArenaCinematic, T: number) {
-  const A = ARENA2;
+  const A = arena2();
   const end = c.stopEnd();
   const ring = ROLL.ring * DROID_SCALE.droideka;
   const out: THREE.Vector3[] = [];

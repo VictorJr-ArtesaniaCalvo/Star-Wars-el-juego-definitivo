@@ -25,6 +25,12 @@ export const MODEL_DOORS = [
 export const MODEL_DOOR = { width: 3.0, walkWidth: 3.4, height: 3.0 };
 export const MODEL_TUNNEL = { depth: 6, color: 0x140d09 };
 
+/**
+ * Arco grande del sur: centro (x), su cara hacia la arena (z) y medio ancho del túnel de roca que tiene detrás (por ahí llega el
+ * comando en la cinemática de paso; el pasillo oscuro de detrás del muro no lo tapa).
+ */
+export const MODEL_SOUTH_GATE = { x: 7.47, face: 22.57, tunnelHalf: 6.5 };
+
 /** Dónde apareces: delante del arco grande del sur, mirando al norte. */
 export const MODEL_ENTRY = { x: 7.47, z: 19.5, yaw: 0 };
 
@@ -38,13 +44,26 @@ export const MODEL_COLUMNS = [
 ].map((p) => ({ ...p, r: 0.93, h: 11.56 }));
 
 /**
+ * Los dos lados macizos del arco grande del sur (con sus torres), que entran 4 m en el suelo de juego: cuentan como «fuera»
+ * (rectángulos x0, x1, z0, z1). El mapa de choques solo tiene la superficie: sin esto, un punto dentro del bloque parecería libre
+ * (y ahí se colocaban los compañeros). Entre los dos queda el paso de la puerta (x 5,6 a 9,35).
+ */
+export const MODEL_GATE_SIDES = [[-0.3, 5.6, 22.4, 30], [9.35, 15.2, 22.4, 30]] as const;
+
+/**
  * Distancia (m) de un punto al borde del suelo de juego: 0 en el borde, negativa dentro, positiva hacia el muro y las gradas
- * (rectángulo con esquinas redondeadas).
+ * (rectángulo con esquinas redondeadas, sin los lados del arco grande del sur).
  */
 export function roundedRectDist(x: number, z: number): number {
   const F = MODEL_FLOOR;
   const qx = Math.abs(x) - (F.hx - F.r), qz = Math.abs(z) - (F.hz - F.r);
-  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - F.r;
+  let d = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - F.r;
+  // menos los lados macizos del arco grande del sur
+  for (const [x0, x1, z0, z1] of MODEL_GATE_SIDES) {
+    const bx = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2, bz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2;
+    d = Math.max(d, -(Math.hypot(Math.max(bx, 0), Math.max(bz, 0)) + Math.min(Math.max(bx, bz), 0)));
+  }
+  return d;
 }
 
 /** Punto del borde (agrandado `d` m) a la distancia `s` recorrida a lo largo de él, y la dirección del borde ahí. Para los muros. */

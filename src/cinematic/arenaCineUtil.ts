@@ -1,10 +1,14 @@
-import { TOMAS2 } from './script2';
+import { ARENA2, ARENA2_NUEVA, TOMAS2, type Arena2 } from './script2';
+import { usingModelLayout } from '../world/arena/layout';
 
 // ============================================================================
 //  CINEMÁTICA DE PASO A LA ARENA: ayudas compartidas
 // ============================================================================
 // Cuentas pequeñas que usan los tres archivos del reproductor (ArenaCinematic.ts, arenaShots.ts y arenaCineFx.ts).
 // ============================================================================
+
+/** Los números de la arena en la que se está (la de siempre o la nueva). */
+export const arena2 = (): Arena2 => (usingModelLayout() ? ARENA2_NUEVA : ARENA2);
 
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 export const smooth = (k: number) => { const t = clamp01(k); return t * t * (3 - 2 * t); };

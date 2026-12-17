@@ -32,7 +32,7 @@ export async function loadGlb(url: string): Promise<GLTF> {
       const gltf = await gltfLoader().loadAsync(tries[i]);
       // texturas comprimidas del modelo: se suelta su copia al subirlas (y se sabe cómo recuperarlas)
       for (const [obj, ref] of gltf.parser.associations) {
-        const idx = (ref as { textures?: number }).textures;
+        const idx = (ref as { textures?: number } | undefined)?.textures; // (las piezas sin material, como un mapa de choques, no tienen)
         if ((obj as THREE.Texture).isTexture && idx !== undefined) freeAfterUpload(obj as THREE.Texture, glbTextureReload(tries[i], idx));
       }
       return gltf;

@@ -111,8 +111,9 @@ a 512 px (las de brillo a 256 px), sin las de relieve ni metal/rugosidad, y en e
 de [StrangeUsernames1](https://sketchfab.com/StrangeUsernames1), con licencia
 [CC-BY 4.0](http://creativecommons.org/licenses/by/4.0/) (hay que citar al autor; se permite el uso comercial; ver `public/models/LICENCIA-ARENA.txt`).
 Modelo aportado por el autor del proyecto. Cambios (herramienta `tools/convert-arena.mjs`): sin los objetos sueltos (casco de Jango Fett, una Jedi caída, un carro,
-ganchos con carne), sin una lona que flotaba y sin las marcas del suelo que habían perdido su transparencia; colocado a escala ×1,15, con el suelo de juego plano,
-las piezas juntadas (de 141 a 39), la luz del sol y el oscurecido de huecos pintados en cada vértice y las texturas en JPG (como mucho de 1024 px).
+ganchos con carne), sin una lona que flotaba, sin las marcas del suelo que habían perdido su transparencia y sin la reja de un arco pequeño (el del norte,
+por donde salen los droides); colocado a escala ×1,15, con el suelo de juego y el del túnel de la puerta grande planos, la reja de la puerta grande como pieza aparte (se sube en la cinemática), un mapa de choques simplificado de la parte baja (hasta el muro),
+las piezas juntadas (de 141 a 38), la luz del sol y el oscurecido de huecos pintados en cada vértice y las texturas en JPG (como mucho de 1024 px).
 En el juego, un pasillo oscuro detrás de los arcos del muro (en el modelo no había nada detrás).
 
 **Droideka** (`public/models/droideka.bin`): este trabajo se basa en

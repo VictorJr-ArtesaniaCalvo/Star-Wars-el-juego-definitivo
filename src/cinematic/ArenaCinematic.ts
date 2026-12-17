@@ -9,10 +9,11 @@ import type { DekaBones } from '../enemies/DroidekaRig';
 import { groundHeight } from '../world/zone';
 import { commandoModelReady } from '../player/commandoModel';
 import { getClip, type BakedClip } from '../anim/mixamo';
-import { ARENA2, SALIDA2, TOMAS2, VOCES2, type Evento2, type Toma2 } from './script2';
-import { clamp01, smooth } from './arenaCineUtil';
+import { SALIDA2, TOMAS2, VOCES2, type Evento2, type Toma2 } from './script2';
+import { arena2, clamp01, smooth } from './arenaCineUtil';
 import { animateShot, buildArenaActors } from './arenaShots';
 import { flushImpacts } from './arenaCineFx';
+import { setArenaGate } from '../world/arena/ArenaModel';
 
 // ============================================================================
 //  CINEMÁTICA DE PASO A LA ARENA: reproductor
@@ -226,6 +227,7 @@ export class ArenaCinematic {
     if (this.swapped) return;
     this.swapped = true;
     this.d.swap();
+    setArenaGate(1); // arena nueva: la reja del arco grande, subida para que entre corriendo por el túnel
     this.d.effects.clear();
     // con la pantalla en negro se salta al principio de la toma del túnel (así todo cuadra aunque el móvil vaya lento)
     const tunnelAt = this.starts[TOMAS2.findIndex((q) => q.id === 'tunel')];
@@ -238,6 +240,7 @@ export class ArenaCinematic {
     if (!this.active) return;
     this.active = false;
     if (!this.swapped) this.doSwap();
+    setArenaGate(0); // y bajada al empezar a jugar (ya está dentro)
     this.startMusic();
     // se empieza a jugar donde se queda el comando: a la salida del túnel sur, mirando a la arena (también si se ha omitido)
     const end = this.stopEnd();
@@ -280,6 +283,7 @@ export class ArenaCinematic {
     if (!this.active) return;
     this.active = false;
     this.preview = false;
+    setArenaGate(0);
     this.voices.stopAll();
     this.sounds.stopAll();
     this.hideAll();
@@ -397,7 +401,7 @@ export class ArenaCinematic {
   }
 
   /** Dónde se queda el comando al acabar de frenar a la salida del túnel. */
-  stopEnd() { return { x: ARENA2.tunel.x + this.stopShift.x, z: ARENA2.frena + this.stopShift.z }; }
+  stopEnd() { const A = arena2(); return { x: A.tunel.x + this.stopShift.x, z: A.frena + this.stopShift.z }; }
 
   // ---------- Encima de la imagen ----------
   private shake(s: Toma2) {

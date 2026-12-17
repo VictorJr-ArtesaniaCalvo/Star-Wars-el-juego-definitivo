@@ -13,6 +13,7 @@
 //  3. Junta las piezas que comparten imagen y color (de 141 piezas a unas pocas decenas: el iPhone dibuja menos veces por imagen).
 //  4. Pinta en cada vértice la luz al cargar (como la arena hecha por código): sombras del sol (sol de la arena, por el suroeste) y
 //     oscurecido de huecos y rincones. Al jugar no cuesta nada.
+//  4b. Mapa de choques (forma invisible «colision») y la reja del arco grande en su propia pieza («rastrillo», para subirla).
 //  5. Texturas en JPG (las PNG pesaban mucho para lo que son), como mucho de 1024 px.
 // Escribe también las medidas que usa el juego (suelo de juego, puertas, postes) al final, para copiarlas a `src/world/arena/modelLayout.ts`.
 import fs from 'node:fs';
@@ -20,6 +21,7 @@ import { NodeIO, Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import sharp from 'sharp';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { MeshoptSimplifier } from 'meshoptimizer';
 
 const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
@@ -29,7 +31,26 @@ const ESCALA = Number(opt.escala || 1.15);
 const MAX_TEX = 1024;
 
 /** Piezas que se quitan (por nombre). */
-const QUITAR = [/^Jango_Fett/, /^deadjedi/, /^geo_chariot/, /^Pal_Drum/, /^deser_Tarp\.001_/, /setka/, /^Floor0_/, /^Floor\.(003|004|005|139)_/];
+const QUITAR = [/^Jango_Fett/, /^deadjedi/, /^geo_chariot/, /^Pal_Drum/, /^deser_Tarp\.001_/, /setka/, /^Floor0_/, /^Floor\.(003|004|005|139)_/,
+  /^WallsArena\.490_/, // la reja del arco pequeño del norte (por ahí salen los droides)
+];
+/**
+ * Mapa de choques (lo que se puede tocar): solo hasta un poco por encima del muro bajo que rodea el suelo (3,4 m; lo de más arriba
+ * no se alcanza) y hasta `COL_FONDO` m por detrás de su cara (lo que hay dentro de los arcos). Esquinas del suelo de juego: `COL_ESQUINA`
+ * (las mismas que `MODEL_FLOOR.r` en modelLayout.ts).
+ */
+const COL_ALTO = 3.6, COL_FONDO = 2.6, COL_ESQUINA = 5.5, COL_ERROR = 0.04;
+/**
+ * Pasillos de salida de los droides, sin choques (para que los pelotones no se atasquen en el arco): las puertas de `MODEL_DOORS`
+ * (modelLayout.ts; si cambian, cambiarlas aquí también y volver a pasar el conversor), medio ancho `COL_PASILLO` y desde 2,2 m por
+ * dentro del borde del suelo (la cara del muro) hacia fuera.
+ */
+const PUERTAS_DROIDES = [{ x: 3.42, z: -26.77, out: [0, -1] }, { x: 32.13, z: -0.33, out: [1, 0] }, { x: -32.13, z: 0.47, out: [-1, 0] }];
+const COL_PASILLO = 3.4 / 2 + 0.6;
+/** La reja (rastrillo) del arco grande del sur: va en una pieza aparte, «rastrillo», que la cinemática de paso sube para que entres. */
+const RASTRILLO = /^FrontEntrance_Material\.012_/;
+/** Túnel de detrás del arco grande del sur (por donde llega corriendo el comando en la cinemática): su suelo también se aplana. */
+const TUNEL_SUR = { x0: 0, x1: 15, z1: 50 };
 /** Sol de la arena (el mismo que `ARENA_SUN` en layout.ts) y color de la sombra (`SHADE` en arenaBake.ts). */
 const SUN = norm([-0.707, 1.28, 0.707]);
 const SHADE = [0.5, 0.5, 0.63];
@@ -101,9 +122,84 @@ const half = { x: (wb.mx[0] - wb.mn[0]) / 2, z: (wb.mx[2] - wb.mn[2]) / 2 };
 // suelo plano dentro del muro (las pequeñas ondas del modelo hacían que se pisara por encima o por debajo de lo que se ve)
 let flat = 0;
 for (let i = 0; i < floorP.pos.length; i += 3) {
-  if (Math.abs(floorP.pos[i]) < half.x + 0.5 && Math.abs(floorP.pos[i + 2]) < half.z + 0.5 && Math.abs(floorP.pos[i + 1]) < 1.2) { floorP.pos[i + 1] = 0; flat++; }
+  const x = floorP.pos[i], z = floorP.pos[i + 2];
+  const inside = Math.abs(x) < half.x + 0.5 && Math.abs(z) < half.z + 0.5;
+  const tunnel = x > TUNEL_SUR.x0 && x < TUNEL_SUR.x1 && z > half.z && z < TUNEL_SUR.z1;
+  if ((inside || tunnel) && Math.abs(floorP.pos[i + 1]) < 1.2) { floorP.pos[i + 1] = 0; flat++; }
 }
 console.log(`escala ${ESCALA} · suelo de juego (dentro del muro) ${(half.x * 2).toFixed(1)} × ${(half.z * 2).toFixed(1)} m · ${flat} puntos del suelo aplanados (subían o bajaban hasta ${((ys[ys.length - 1] - ys[0])).toFixed(2)} m)`);
+
+if (opt.sondas) {
+  // qué piezas tienen triángulos dentro de cada caja [x0,x1,y0,y1,z0,z1] (para encontrar rejas y puertas de los arcos)
+  for (const [name, bx] of Object.entries(JSON.parse(opt.sondas))) {
+    const out = [];
+    let up = -1;
+    for (const p of pieces) {
+      let n = 0;
+      for (let k = 0; k < p.idx.length; k += 3) {
+        const c = [0, 1, 2].map((j) => (p.pos[p.idx[k] * 3 + j] + p.pos[p.idx[k + 1] * 3 + j] + p.pos[p.idx[k + 2] * 3 + j]) / 3);
+        if (c[0] > bx[0] && c[0] < bx[1] && c[1] > bx[2] && c[1] < bx[3] && c[2] > bx[4] && c[2] < bx[5]) {
+          n++;
+          // altura del suelo más alto que pisa (triángulos que miran hacia arriba)
+          const a = p.idx[k] * 3, b = p.idx[k + 1] * 3, cc = p.idx[k + 2] * 3;
+          const u = [0, 1, 2].map((j) => p.pos[b + j] - p.pos[a + j]), v = [0, 1, 2].map((j) => p.pos[cc + j] - p.pos[a + j]);
+          const ny = u[2] * v[0] - u[0] * v[2], nl = Math.hypot(u[1] * v[2] - u[2] * v[1], ny, u[0] * v[1] - u[1] * v[0]);
+          if (nl > 0 && ny / nl > 0.6) up = Math.max(up, c[1]);
+        }
+      }
+      if (n) out.push(`${p.name}:${n}/${p.idx.length / 3}`);
+    }
+    console.log('SONDA', name, up >= 0 ? `(suelo más alto ${up.toFixed(2)} m)` : '', out.join('  '));
+  }
+  process.exit(0);
+}
+if (opt.lista) {
+  // lista de piezas con su caja (ya colocadas), para buscar cuáles quitar
+  fs.writeFileSync(opt.lista, JSON.stringify(pieces.map((p) => { const b = box(p); return { name: p.name, tris: p.idx.length / 3, mn: b.mn.map((v) => +v.toFixed(2)), mx: b.mx.map((v) => +v.toFixed(2)) }; }), null, 0));
+  console.log('lista de piezas en', opt.lista);
+  process.exit(0);
+}
+
+// ---------- 2b. Mapa de choques: los triángulos que se pueden tocar, soldados y simplificados (sin imagen ni color) ----------
+const rrDist = (x, z) => {
+  const qx = Math.abs(x) - (half.x - COL_ESQUINA), qz = Math.abs(z) - (half.z - COL_ESQUINA);
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - COL_ESQUINA;
+};
+const colPos = [], colIdx = [], vmap = new Map();
+const vid = (x, y, z) => {
+  const k = `${Math.round(x * 100)},${Math.round(y * 100)},${Math.round(z * 100)}`;
+  let i = vmap.get(k);
+  if (i === undefined) { i = colPos.length / 3; colPos.push(x, y, z); vmap.set(k, i); }
+  return i;
+};
+for (const p of pieces) {
+  const isFloor = p === floorP;
+  for (let k = 0; k < p.idx.length; k += 3) {
+    const v = [p.idx[k], p.idx[k + 1], p.idx[k + 2]].map((i) => [p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]]);
+    const ymin = Math.min(v[0][1], v[1][1], v[2][1]);
+    if (ymin > COL_ALTO) continue;
+    if (isFloor && v.every((q) => Math.abs(q[1]) < 0.02)) continue; // el suelo plano: en el juego es una caja
+    const cx = (v[0][0] + v[1][0] + v[2][0]) / 3, cz = (v[0][2] + v[1][2] + v[2][2]) / 3;
+    if (rrDist(cx, cz) > COL_FONDO) continue;
+    if (PUERTAS_DROIDES.some((d) => {
+      const s = (cx - d.x) * d.out[0] + (cz - d.z) * d.out[1], lat = Math.abs(-(cx - d.x) * d.out[1] + (cz - d.z) * d.out[0]);
+      return lat < COL_PASILLO && s > -2.2;
+    })) continue;
+    const a = vid(...v[0]), b = vid(...v[1]), c = vid(...v[2]);
+    if (a !== b && b !== c && a !== c) colIdx.push(a, b, c);
+  }
+}
+await MeshoptSimplifier.ready;
+const colP = new Float32Array(colPos);
+const [simp] = MeshoptSimplifier.simplify(new Uint32Array(colIdx), colP, 3, 0, COL_ERROR, ['ErrorAbsolute']);
+// quitar los puntos que ya no usa ningún triángulo
+const remap = new Map(), cPos = [], cIdx = new Uint32Array(simp.length);
+for (let i = 0; i < simp.length; i++) {
+  let j = remap.get(simp[i]);
+  if (j === undefined) { j = cPos.length / 3; cPos.push(colP[simp[i] * 3], colP[simp[i] * 3 + 1], colP[simp[i] * 3 + 2]); remap.set(simp[i], j); }
+  cIdx[i] = j;
+}
+console.log(`mapa de choques: ${colIdx.length / 3} triángulos → ${cIdx.length / 3} simplificados (error ${COL_ERROR * 100} cm), ${cPos.length / 3} puntos`);
 
 // ---------- 3. Juntar piezas con el mismo aspecto (imagen + color + doble cara) ----------
 const groups = new Map();
@@ -111,7 +207,8 @@ for (const p of pieces) {
   const m = p.mat;
   const tex = m?.getBaseColorTexture() ?? null;
   const f = m ? m.getBaseColorFactor().map((v) => v.toFixed(3)).join(',') : '1,1,1,1';
-  const key = `${tex ? root.listTextures().indexOf(tex) : -1}|${f}|${m?.getDoubleSided() ? 2 : 1}|${p.hasUV && tex ? 1 : 0}`;
+  const gate = RASTRILLO.test(p.name);
+  const key = `${gate ? 'rastrillo|' : ''}${tex ? root.listTextures().indexOf(tex) : -1}|${f}|${m?.getDoubleSided() ? 2 : 1}|${p.hasUV && tex ? 1 : 0}`;
   if (!groups.has(key)) groups.set(key, { tex, factor: m ? m.getBaseColorFactor() : [1, 1, 1, 1], double: !!m?.getDoubleSided(), useUV: !!(p.hasUV && tex), list: [] });
   groups.get(key).list.push(p);
 }
@@ -140,7 +237,8 @@ console.log(`aspectos distintos (piezas que se dibujan): ${merged.length}`);
 // ---------- 4. Luz pintada: sombras del sol y huecos ----------
 await RAPIER.init();
 const world = new RAPIER.World({ x: 0, y: -9.8, z: 0 });
-for (const m of merged) world.createCollider(RAPIER.ColliderDesc.trimesh(m.pos, m.idx));
+// (el rastrillo no hace sombra pintada: en la cinemática se sube y su sombra se quedaría en el suelo del túnel)
+for (const m of merged) if (!m.names.some((n) => RASTRILLO.test(n))) world.createCollider(RAPIER.ColliderDesc.trimesh(m.pos, m.idx));
 world.step();
 // direcciones del hemisferio para el oscurecido de huecos (repartidas, siempre las mismas)
 const AO_RAYS = 14, AO_DIST = 5 * Math.max(1, ESCALA);
@@ -209,10 +307,15 @@ for (const [i, m] of merged.entries()) {
     .setIndices(out.createAccessor().setType('SCALAR').setArray(m.pos.length / 3 > 65535 ? m.idx : Uint16Array.from(m.idx)).setBuffer(buf))
     .setMaterial(mat);
   if (m.uv) prim.setAttribute('TEXCOORD_0', out.createAccessor().setType('VEC2').setArray(m.uv).setBuffer(buf));
-  const name = m.names.some((n) => /^Floor\.002_/.test(n)) ? 'suelo' : `pieza_${i}`;
+  const name = m.names.some((n) => /^Floor\.002_/.test(n)) ? 'suelo' : m.names.some((n) => RASTRILLO.test(n)) ? 'rastrillo' : `pieza_${i}`;
   scene.addChild(out.createNode(name).setMesh(out.createMesh(name).addPrimitive(prim)));
   tris += m.idx.length / 3;
 }
+// mapa de choques: una forma invisible aparte (solo posiciones), que el juego convierte en cuerpo sólido y quita de la escena
+const colPrim = out.createPrimitive()
+  .setAttribute('POSITION', out.createAccessor().setType('VEC3').setArray(new Float32Array(cPos)).setBuffer(buf))
+  .setIndices(out.createAccessor().setType('SCALAR').setArray(cPos.length / 3 > 65535 ? cIdx : Uint16Array.from(cIdx)).setBuffer(buf));
+scene.addChild(out.createNode('colision').setMesh(out.createMesh('colision').addPrimitive(colPrim)));
 await io.write(OUT, out);
 console.log(`${OUT}: ${tris} triángulos, ${merged.length} piezas, ${texCache.size} imágenes, ${Math.round(fs.statSync(OUT).size / 1024)} KB`);
 

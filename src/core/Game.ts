@@ -264,7 +264,7 @@ export class Game {
     this.cine2 = new ArenaCinematic({
       scene: this.scene, camera: this.camera, renderer: this.renderer, audio: this.audio, effects: this.effects,
       wipe: (covered) => this.wipe.run(covered),
-      prepStep: (ms) => (this.arenaPrep ??= new ArenaPrep()).step(ms),
+      prepStep: (ms) => (this.settings.data.arenaModel ? true : (this.arenaPrep ??= new ArenaPrep()).step(ms)), // la nueva ya viene preparada
       swap: () => arena.swapToArena(this),
       onEnd: (at) => arena.endArenaCinematic(this, at),
       onPreviewEnd: () => arena.endArenaPreview(this),

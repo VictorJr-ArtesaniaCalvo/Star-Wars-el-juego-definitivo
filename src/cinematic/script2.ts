@@ -92,25 +92,63 @@ export const VUELO2 = {
   orbita: { centro: [0, -24] as [number, number], radio: 40, altura: 36, giroDesde: 100, giroHasta: 250, alabeo: 40 },
 };
 
-/** La arena (después de la cortinilla). La puerta sur está en z = 41,4; su túnel sigue hacia +z. */
-export const ARENA2 = {
-  /** Túnel: dónde empieza y acaba la carrera (z) y por qué lado va (x). */
-  tunel: { desde: 55, hasta: 46.5, x: 0.3 },
-  /** Al salir del túnel (toma 9): empieza a frenar en `frena` (z) y se queda donde le deje la animación (unos 3 m más allá). */
+/** Lo que pasa en la arena (después de la cortinilla). Hay dos juegos de números: la arena de siempre y la nueva (el modelo). */
+export interface Arena2 {
+  /** Túnel: dónde empieza y acaba la carrera (z), por qué lado va (x) y hacia dónde mira la cámara ([x, altura, z]). */
+  tunel: { desde: number; hasta: number; x: number; mira: [number, number, number] };
+  /** Toma 7, la arena desde lo alto: la cámara va de `desde` a `hasta` mirando de `miraDesde` a `miraHasta` ([x, altura, z]). */
+  aerea: { desde: [number, number, number]; hasta: [number, number, number]; miraDesde: [number, number, number]; miraHasta: [number, number, number] };
+  /** Al salir del túnel (toma 8): empieza a frenar en `frena` (z) y se queda donde le deje la animación (unos 3 m más allá). */
+  frena: number;
+  /** Droides B1 en la arena, de espaldas al principio; se giran hacia el comando uno tras otro (`gira`: segundo de la toma 8). */
+  b1: Array<{ x: number; z: number; gira: number }>;
+  /** Droidekas: entran rodando desde `desde` hasta `hasta` ([x, z]) y se despliegan mirando al comando (a unos 10 m de él). */
+  dekas: Array<{ desde: [number, number]; hasta: [number, number] }>;
+  /** Segundos rodando (frenan al final) y en desplegarse. */
+  rueda: number;
+  despliega: number;
+  /** Hacia dónde miran las cámaras de las tomas 8, 9A y 10 ([x, altura, z]). */
+  mira: { droides: [number, number, number]; dekas: [number, number, number]; cierre: [number, number, number] };
+}
+
+/** La arena de siempre (hecha por código). La puerta sur está en z = 41,4; su túnel sigue hacia +z. */
+export const ARENA2: Arena2 = {
+  tunel: { desde: 55, hasta: 46.5, x: 0.3, mira: [0, 1.5, 33.4] },
+  aerea: { desde: [-37, 27, 38], hasta: [-30, 23.5, 33], miraDesde: [0, 0, 3], miraHasta: [2, 0, 0] },
   frena: 42.8,
-  /** Droides B1 en la arena, de espaldas al principio; se giran hacia el comando uno tras otro (`gira`: segundo de la toma 9). */
   b1: [
     { x: -7.5, z: 34, gira: 0.85 }, { x: -9.5, z: 29.5, gira: 1.1 }, { x: 6.5, z: 33.5, gira: 0.95 },
     { x: 10, z: 30, gira: 1.3 }, { x: 1.5, z: 24, gira: 1.55 },
   ],
-  /** Droidekas: entran rodando desde `desde` hasta `hasta` ([x, z]) y se despliegan mirando al comando (a unos 10 m de él). */
   dekas: [
-    { desde: [-12, 18] as [number, number], hasta: [-1.0, 28.0] as [number, number] },
-    { desde: [13, 18] as [number, number], hasta: [3.4, 29.5] as [number, number] },
+    { desde: [-12, 18], hasta: [-1.0, 28.0] },
+    { desde: [13, 18], hasta: [3.4, 29.5] },
   ],
-  /** Segundos rodando (frenan al final) y en desplegarse. */
   rueda: 1.45,
   despliega: 0.85,
+  mira: { droides: [0, 1.2, 30], dekas: [1.5, 0.6, 28], cierre: [1.5, 1.0, 29] },
+};
+
+/**
+ * La arena nueva (el modelo de Sketchfab): lo mismo, pero en su sitio. El arco grande del sur tiene su cara en z = 22,6 y está
+ * centrado en x = 7,5; detrás hay un túnel de roca (hacia +z) por el que llega corriendo, con la reja subida (`setArenaGate`).
+ * Los droides y los droidekas están donde en la de siempre, contados desde el arco (7,2 m al este y 18,8 m al norte).
+ */
+export const ARENA2_NUEVA: Arena2 = {
+  tunel: { desde: 36, hasta: 27.6, x: 7.5, mira: [7.5, 1.5, 14.6] },
+  aerea: { desde: [-25, 20, 22], hasta: [-19.5, 17, 17.5], miraDesde: [6, 0, 4], miraHasta: [8, 0, 1] },
+  frena: 24.0,
+  b1: [
+    { x: -0.3, z: 15.2, gira: 0.85 }, { x: -2.3, z: 10.7, gira: 1.1 }, { x: 13.7, z: 14.7, gira: 0.95 },
+    { x: 17.2, z: 11.2, gira: 1.3 }, { x: 8.7, z: 5.2, gira: 1.55 },
+  ],
+  dekas: [
+    { desde: [-4.8, -0.8], hasta: [6.2, 9.2] },
+    { desde: [20.2, -0.8], hasta: [10.6, 10.7] },
+  ],
+  rueda: 1.45,
+  despliega: 0.85,
+  mira: { droides: [7.2, 1.2, 11.2], dekas: [8.7, 0.6, 9.2], cierre: [8.7, 1.0, 10.2] },
 };
 
 // ---------- Las tomas ----------

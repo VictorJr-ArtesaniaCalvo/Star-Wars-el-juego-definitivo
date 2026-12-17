@@ -9,7 +9,7 @@ import { addArenaPhysics, ArenaPrep } from '../world/arena/ArenaWorld';
 import { addArenaModelPhysics, arenaModel, arenaModelTriangles, loadArenaModel } from '../world/arena/ArenaModel';
 import { MODEL_TUNNEL } from '../world/arena/modelLayout';
 import { ArenaCinematic } from '../cinematic/ArenaCinematic';
-import { ARENA_B, ARENA_ENTRY, ARENA_ROUND, ARENA_SUN, useModelLayout } from '../world/arena/layout';
+import { ARENA_B, ARENA_ENTRY, ARENA_ROUND, ARENA_SUN, useModelLayout, usingModelLayout } from '../world/arena/layout';
 import { FOV_HIP } from './gameLoop';
 import type { Game, Mode } from './Game';
 
@@ -33,8 +33,6 @@ export function reloadForCanyon(g: Game) {
  * del comando y sus animaciones). Si no (al reintentar, o si faltan archivos): el fundido a negro de siempre.
  */
 export function arenaReached(g: Game, round: number) {
-  // con la arena nueva de prueba (el modelo) no hay cinemática de paso: sus tomas están hechas para la arena de siempre
-  if (g.settings.data.arenaModel) { enterArena(g, round); return; }
   let seen = false;
   try { seen = sessionStorage.getItem(CINE2_SEEN) === '1'; } catch { /* sin almacenamiento: se pone */ }
   if (!seen && ArenaCinematic.ready() && (g.mode === 'playing' || g.mode === 'paused')) {
@@ -63,7 +61,9 @@ function beginArenaCinematic(g: Game, round: number, shot: number) {
   if (document.pointerLockElement) document.exitPointerLock();
   g.viewModel.lowerNow();
   g.audio.start();
-  if (!g.arenaPrep && currentZone() === 'canyon') g.arenaPrep = new ArenaPrep();
+  // la arena se va preparando mientras se ve el cañón: la nueva (el modelo) se descarga; la de siempre se monta a trozos
+  if (g.settings.data.arenaModel) void loadArenaModel().catch((e) => console.warn('Arena nueva no disponible; se usará la de siempre.', e));
+  else if (!g.arenaPrep && currentZone() === 'canyon') g.arenaPrep = new ArenaPrep();
   g.audio.prefetchAmbience('arena'); // los audios de la arena se van cargando ya
   g.cine2.start(shot);
   g.dirty = true;
@@ -221,11 +221,13 @@ export function testArenaCinematic(g: Game, shot: number) {
   fade.hidden = false;
   fade.style.transitionDuration = '0s';
   fade.classList.add('on', 'text');
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  const modelReady = g.settings.data.arenaModel ? loadArenaModel().then(() => true, () => false) : Promise.resolve(true);
+  void modelReady.then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
     g.waves.stop();
     swapToArena(g);
     resetForArena(g);
-    g.localPlayer.teleport(0.3, ARENA_B - 1.5);
+    if (usingModelLayout()) g.localPlayer.teleport(ARENA_ENTRY.x, ARENA_ENTRY.z);
+    else g.localPlayer.teleport(0.3, ARENA_B - 1.5);
     g.yaw = 0;
     g.pitch = 0;
     g.physics.step();
@@ -235,7 +237,7 @@ export function testArenaCinematic(g: Game, shot: number) {
     fade.style.transitionDuration = '0.6s';
     fade.classList.remove('on', 'text');
     window.setTimeout(() => { fade.hidden = true; }, 700);
-  }));
+  })));
 }
 
 /** Fin de la vista previa: se vuelve al menú en el que estabas, con la partida tal cual. */
