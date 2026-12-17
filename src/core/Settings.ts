@@ -22,6 +22,8 @@ export interface SettingsData {
   alliesInvincible: boolean;
   /** Modo pruebas: ver a dónde quiere ir cada clon compañero y a qué droide apunta. */
   showAllyTargets: boolean;
+  /** Modo pruebas: usar la arena nueva (el modelo de Sketchfab) en vez de la hecha por código. */
+  arenaModel: boolean;
   /** Mi personaje (menú EQUIPO › PERSONAJE): el clon comando, el clon normal de fase I, el Guardia de Coruscant, el Comandante Wolffe
    *  o el soldado de la 104.ª. */
   character: TrooperModel;
@@ -43,6 +45,7 @@ const DEFAULTS: SettingsData = {
   showStats: false,
   alliesInvincible: false,
   showAllyTargets: false,
+  arenaModel: false,
   character: 'commando',
 };
 

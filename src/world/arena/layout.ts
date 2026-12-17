@@ -1,5 +1,8 @@
 // ARENA DE GEONOSIS — todas las medidas en un solo sitio (metros). Norte = −z, este = +x.
 // Cambiando estos números cambia la arena entera (suelo, muro, gradas, puertas, coberturas).
+// Con la ARENA NUEVA de prueba (el modelo de Sketchfab, `modelLayout.ts`), `useModelLayout()` cambia la forma del suelo, las puertas
+// y dónde apareces; el resto del juego sigue preguntando aquí sin saber cuál es.
+import { MODEL_DOOR, MODEL_DOORS, MODEL_ENTRY, roundedRectDist } from './modelLayout';
 
 /** Ronda en la que el combate pasa del cañón a la arena (al completar la 6; los droidekas salen por primera vez aquí, en la 7). */
 export const ARENA_ROUND = 7;
@@ -81,8 +84,23 @@ export const COVERS: Cover[] = [
 /** Surco de impacto en la arena (algo se estrelló aquí; más adelante, una nave droide): de dónde a dónde va, ancho y hondo. */
 export const FURROW = { x0: 12, z0: -27, x1: -1.5, z1: -12.5, halfWidth: 1.8, depth: 0.6 };
 
-/** Altura del suelo de la arena (plano, salvo el surco de impacto y el montón de arena del final). */
+/** ¿Se usa la arena nueva (el modelo)? */
+let modelLayout = false;
+export const usingModelLayout = () => modelLayout;
+
+/** Pasa a las medidas de la arena nueva (el modelo): suelo, puertas y dónde apareces. Sin vuelta atrás (para volver, se recarga). */
+export function useModelLayout() {
+  modelLayout = true;
+  DOORS.splice(0, DOORS.length, ...MODEL_DOORS);
+  Object.assign(DOOR, { width: MODEL_DOOR.walkWidth, height: MODEL_DOOR.height });
+  Object.assign(ARENA_ENTRY, MODEL_ENTRY);
+  COVERS.length = 0;
+  PILLARS.length = 0;
+}
+
+/** Altura del suelo de la arena (plano, salvo el surco de impacto y el montón de arena del final; la arena nueva, plana del todo). */
 export function floorHeight(x: number, z: number): number {
+  if (modelLayout) return 0;
   const F = FURROW;
   const dx = F.x1 - F.x0, dz = F.z1 - F.z0, L = Math.hypot(dx, dz);
   const ux = dx / L, uz = dz / L;
@@ -111,6 +129,7 @@ export function ovalPoint(t: number, d = 0): [number, number] {
  * Es la inversa de `ovalPoint`: el punto queda sobre el óvalo agrandado esa distancia.
  */
 export function ovalDist(x: number, z: number): number {
+  if (modelLayout) return roundedRectDist(x, z);
   const r = Math.hypot(x, z);
   if (r < 1e-3) return -Math.min(ARENA_A, ARENA_B);
   const re = 1 / Math.hypot(x / r / ARENA_A, z / r / ARENA_B);

@@ -67,6 +67,7 @@ const MODELOS = [
   ['models/detonator.glb', FINA], // parte 3: granada
   ['models/frigate.glb', FUERTE], // parte 3: fragata (lejos)
   ['models/consular.glb', FUERTE], // parte 3: crucero (lejos)
+  ['models/arena-geonosis.glb', FINA], // arena nueva (modelo de Sketchfab, en prueba; tools/convert-arena.mjs)
 ];
 
 const kb = (n) => `${Math.round(n / 1024)} KB`;

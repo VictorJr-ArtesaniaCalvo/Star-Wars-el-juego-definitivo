@@ -1,0 +1,227 @@
+// Prepara la arena de Geonosis de Sketchfab (StrangeUsernames1, CC-BY 4.0) para el juego, como prueba frente a la arena hecha por código.
+//
+//   node tools/convert-arena.mjs [entrada.glb] [--escala=1.15]
+//   (entrada por defecto: assets/arena/geonosis_arena.glb; salida: public/models/arena-geonosis.glb)
+//   Después: node tools/compress-textures.mjs   (hace public/models/arena-geonosis.ktx2.glb con las texturas comprimidas)
+//
+// Qué hace:
+//  1. Quita lo que sobra: objetos sueltos (casco de Jango Fett, una Jedi caída, un carro, ganchos con carne), una lona que flota a
+//     65 m de altura y las marcas de quemado y rejillas del suelo (salían como cuadrados negros: perdieron su transparencia).
+//  2. Coloca la arena como la nuestra: en metros (escala 1 = puertas de unos 7 m y postes de 4,5 m; --escala la agranda entera),
+//     norte = −z (la puerta grande queda al sur, por donde entras; el palco al este), el centro del suelo de juego en (0, 0) y el
+//     suelo a la altura 0 (y plano dentro del muro, para que pisar y la forma dibujada coincidan).
+//  3. Junta las piezas que comparten imagen y color (de 141 piezas a unas pocas decenas: el iPhone dibuja menos veces por imagen).
+//  4. Pinta en cada vértice la luz al cargar (como la arena hecha por código): sombras del sol (sol de la arena, por el suroeste) y
+//     oscurecido de huecos y rincones. Al jugar no cuesta nada.
+//  5. Texturas en JPG (las PNG pesaban mucho para lo que son), como mucho de 1024 px.
+// Escribe también las medidas que usa el juego (suelo de juego, puertas, postes) al final, para copiarlas a `src/world/arena/modelLayout.ts`.
+import fs from 'node:fs';
+import { NodeIO, Document } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import sharp from 'sharp';
+import RAPIER from '@dimforge/rapier3d-compat';
+
+const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const opt = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
+const SRC = args[0] || 'assets/arena/geonosis_arena.glb';
+const OUT = 'public/models/arena-geonosis.glb';
+const ESCALA = Number(opt.escala || 1.15);
+const MAX_TEX = 1024;
+
+/** Piezas que se quitan (por nombre). */
+const QUITAR = [/^Jango_Fett/, /^deadjedi/, /^geo_chariot/, /^Pal_Drum/, /^deser_Tarp\.001_/, /setka/, /^Floor0_/, /^Floor\.(003|004|005|139)_/];
+/** Sol de la arena (el mismo que `ARENA_SUN` en layout.ts) y color de la sombra (`SHADE` en arenaBake.ts). */
+const SUN = norm([-0.707, 1.28, 0.707]);
+const SHADE = [0.5, 0.5, 0.63];
+
+function norm(v) { const l = Math.hypot(...v); return v.map((x) => x / l); }
+
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const doc = await io.read(SRC);
+const root = doc.getRoot();
+
+// ---------- 1. Leer las piezas en coordenadas del mundo ----------
+const mul = (m, p) => [m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]];
+const mulDir = (m, d) => [m[0] * d[0] + m[4] * d[1] + m[8] * d[2], m[1] * d[0] + m[5] * d[1] + m[9] * d[2], m[2] * d[0] + m[6] * d[1] + m[10] * d[2]];
+const pieces = [];
+let removed = 0;
+for (const node of root.listNodes()) {
+  const mesh = node.getMesh();
+  if (!mesh) continue;
+  const name = node.getName();
+  if (QUITAR.some((r) => r.test(name))) { removed++; continue; }
+  const W = node.getWorldMatrix();
+  // normales: con la inversa traspuesta (aquí las escalas son iguales en los tres ejes, así que basta girar y normalizar)
+  const det = W[0] * (W[5] * W[10] - W[6] * W[9]) - W[4] * (W[1] * W[10] - W[2] * W[9]) + W[8] * (W[1] * W[6] - W[2] * W[5]);
+  for (const prim of mesh.listPrimitives()) {
+    if (prim.getMode() !== 4) continue;
+    const P = prim.getAttribute('POSITION'), N = prim.getAttribute('NORMAL'), U = prim.getAttribute('TEXCOORD_0');
+    const n = P.getCount();
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    const t = [0, 0, 0], t2 = [0, 0];
+    for (let i = 0; i < n; i++) {
+      pos.set(mul(W, P.getElement(i, t)), i * 3);
+      if (N) nor.set(norm(mulDir(W, N.getElement(i, t))), i * 3);
+      if (U) uv.set(U.getElement(i, t2), i * 2);
+    }
+    const I = prim.getIndices();
+    let idx = I ? Uint32Array.from(I.getArray()) : Uint32Array.from({ length: n }, (_, k) => k);
+    if (det < 0) for (let k = 0; k < idx.length; k += 3) { const x = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = x; }
+    pieces.push({ name, mat: prim.getMaterial(), pos, nor, uv, idx, hasN: !!N, hasUV: !!U });
+  }
+}
+console.log(`piezas: ${pieces.length} (quitadas ${removed})`);
+
+// ---------- 2. Colocar: escala, giro (la puerta grande al sur), centro y altura del suelo ----------
+const floorP = pieces.find((p) => /^Floor\.002_/.test(p.name));
+const wallP = pieces.find((p) => /^WallsArena\.041_/.test(p.name));
+const box = (p) => { const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p.pos[i + k]); mx[k] = Math.max(mx[k], p.pos[i + k]); } return { mn, mx }; };
+const fb = box(floorP);
+// escala 1: el suelo grande del modelo mide 83 m de largo (así las puertas salen de unos 7 m y los postes de 4,5 m)
+const K = (83 / Math.max(fb.mx[0] - fb.mn[0], fb.mx[2] - fb.mn[2])) * ESCALA;
+// giro de 90° alrededor de la vertical: (x, z) → (z, −x)
+const place = (p) => [p[2] * K, p[1] * K, -p[0] * K];
+const placeDir = (d) => [d[2], d[1], -d[0]];
+for (const p of pieces) for (let i = 0; i < p.pos.length; i += 3) {
+  p.pos.set(place(p.pos.subarray(i, i + 3)), i);
+  p.nor.set(placeDir(p.nor.subarray(i, i + 3)), i);
+}
+// centro del suelo de juego = centro del muro de dentro; suelo a la altura 0
+const wb = box(wallP);
+const cx = (wb.mn[0] + wb.mx[0]) / 2, cz = (wb.mn[2] + wb.mx[2]) / 2;
+const ys = [];
+for (let i = 0; i < floorP.pos.length; i += 3) {
+  const x = floorP.pos[i], z = floorP.pos[i + 2];
+  if (x > wb.mn[0] + 2 && x < wb.mx[0] - 2 && z > wb.mn[2] + 2 && z < wb.mx[2] - 2) ys.push(floorP.pos[i + 1]);
+}
+ys.sort((a, b) => a - b);
+const cy = ys[Math.floor(ys.length / 2)];
+for (const p of pieces) for (let i = 0; i < p.pos.length; i += 3) { p.pos[i] -= cx; p.pos[i + 1] -= cy; p.pos[i + 2] -= cz; }
+const half = { x: (wb.mx[0] - wb.mn[0]) / 2, z: (wb.mx[2] - wb.mn[2]) / 2 };
+// suelo plano dentro del muro (las pequeñas ondas del modelo hacían que se pisara por encima o por debajo de lo que se ve)
+let flat = 0;
+for (let i = 0; i < floorP.pos.length; i += 3) {
+  if (Math.abs(floorP.pos[i]) < half.x + 0.5 && Math.abs(floorP.pos[i + 2]) < half.z + 0.5 && Math.abs(floorP.pos[i + 1]) < 1.2) { floorP.pos[i + 1] = 0; flat++; }
+}
+console.log(`escala ${ESCALA} · suelo de juego (dentro del muro) ${(half.x * 2).toFixed(1)} × ${(half.z * 2).toFixed(1)} m · ${flat} puntos del suelo aplanados (subían o bajaban hasta ${((ys[ys.length - 1] - ys[0])).toFixed(2)} m)`);
+
+// ---------- 3. Juntar piezas con el mismo aspecto (imagen + color + doble cara) ----------
+const groups = new Map();
+for (const p of pieces) {
+  const m = p.mat;
+  const tex = m?.getBaseColorTexture() ?? null;
+  const f = m ? m.getBaseColorFactor().map((v) => v.toFixed(3)).join(',') : '1,1,1,1';
+  const key = `${tex ? root.listTextures().indexOf(tex) : -1}|${f}|${m?.getDoubleSided() ? 2 : 1}|${p.hasUV && tex ? 1 : 0}`;
+  if (!groups.has(key)) groups.set(key, { tex, factor: m ? m.getBaseColorFactor() : [1, 1, 1, 1], double: !!m?.getDoubleSided(), useUV: !!(p.hasUV && tex), list: [] });
+  groups.get(key).list.push(p);
+}
+const merged = [];
+for (const g of groups.values()) {
+  let nv = 0, ni = 0;
+  for (const p of g.list) { nv += p.pos.length / 3; ni += p.idx.length; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = g.useUV ? new Float32Array(nv * 2) : null, idx = new Uint32Array(ni);
+  let ov = 0, oi = 0;
+  for (const p of g.list) {
+    pos.set(p.pos, ov * 3); nor.set(p.nor, ov * 3); if (uv) uv.set(p.uv, ov * 2);
+    for (let k = 0; k < p.idx.length; k++) idx[oi + k] = p.idx[k] + ov;
+    // piezas sin normales: se calculan por cara
+    if (!p.hasN) for (let k = 0; k < p.idx.length; k += 3) {
+      const [a, b, c] = [p.idx[k] + ov, p.idx[k + 1] + ov, p.idx[k + 2] + ov];
+      const u = [0, 1, 2].map((j) => pos[b * 3 + j] - pos[a * 3 + j]), v = [0, 1, 2].map((j) => pos[c * 3 + j] - pos[a * 3 + j]);
+      const nn = norm([u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]);
+      for (const q of [a, b, c]) nor.set(nn, q * 3);
+    }
+    ov += p.pos.length / 3; oi += p.idx.length;
+  }
+  merged.push({ ...g, pos, nor, uv, idx, names: g.list.map((p) => p.name) });
+}
+console.log(`aspectos distintos (piezas que se dibujan): ${merged.length}`);
+
+// ---------- 4. Luz pintada: sombras del sol y huecos ----------
+await RAPIER.init();
+const world = new RAPIER.World({ x: 0, y: -9.8, z: 0 });
+for (const m of merged) world.createCollider(RAPIER.ColliderDesc.trimesh(m.pos, m.idx));
+world.step();
+// direcciones del hemisferio para el oscurecido de huecos (repartidas, siempre las mismas)
+const AO_RAYS = 14, AO_DIST = 5 * Math.max(1, ESCALA);
+const hemi = [];
+for (let i = 0; i < AO_RAYS; i++) {
+  const u = (i + 0.5) / AO_RAYS, a = i * 2.39996;
+  const r = Math.sqrt(u), y = Math.sqrt(1 - u);
+  hemi.push([Math.cos(a) * r, y, Math.sin(a) * r]);
+}
+const ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
+const hit = (o, d, max) => { ray.origin = { x: o[0], y: o[1], z: o[2] }; ray.dir = { x: d[0], y: d[1], z: d[2] }; return world.castRay(ray, max, false) !== null; };
+const t0 = Date.now();
+let shadowed = 0, total = 0;
+for (const m of merged) {
+  const n = m.pos.length / 3, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const p = [m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]];
+    let nn = [m.nor[i * 3], m.nor[i * 3 + 1], m.nor[i * 3 + 2]];
+    // piezas de doble cara: la cara que mira al sol (o hacia arriba) es la que cuenta
+    if (m.double && nn[0] * SUN[0] + nn[1] * SUN[1] + nn[2] * SUN[2] < 0 && nn[1] < 0) nn = nn.map((v) => -v);
+    const o = [p[0] + nn[0] * 0.06, p[1] + nn[1] * 0.06, p[2] + nn[2] * 0.06];
+    const facing = nn[0] * SUN[0] + nn[1] * SUN[1] + nn[2] * SUN[2];
+    const sh = facing > 0.02 && hit(o, SUN, 400) ? 1 : 0;
+    // huecos: rayos alrededor de la normal (base ortonormal a partir de la normal)
+    const tx = Math.abs(nn[1]) < 0.9 ? norm([nn[2], 0, -nn[0]]) : norm([0, -nn[2], nn[1]]);
+    const bx = [nn[1] * tx[2] - nn[2] * tx[1], nn[2] * tx[0] - nn[0] * tx[2], nn[0] * tx[1] - nn[1] * tx[0]];
+    let occ = 0;
+    for (const h of hemi) {
+      const d = [0, 1, 2].map((k) => tx[k] * h[0] + nn[k] * h[1] + bx[k] * h[2]);
+      if (hit(o, d, AO_DIST)) occ++;
+    }
+    const ao = 1 - 0.55 * (occ / AO_RAYS);
+    const s = sh ? SHADE : [1, 1, 1];
+    col.set([ao * s[0], ao * s[1], ao * s[2]], i * 3);
+    shadowed += sh; total++;
+  }
+  m.col = col;
+}
+console.log(`luz pintada en ${total} puntos (${Math.round((shadowed / total) * 100)} % a la sombra) en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+
+// ---------- 5. Escribir el GLB nuevo (texturas en JPG) ----------
+const out = new Document();
+out.getRoot().getAsset().generator = 'tools/convert-arena.mjs';
+out.getRoot().getAsset().extras = root.getAsset().extras; // autor, licencia y enlace
+const buf = out.createBuffer();
+const scene = out.createScene('arena');
+const texCache = new Map();
+async function jpg(tex) {
+  if (texCache.has(tex)) return texCache.get(tex);
+  let img = sharp(Buffer.from(tex.getImage()));
+  const meta = await img.metadata();
+  if (Math.max(meta.width, meta.height) > MAX_TEX) img = img.resize({ width: meta.width >= meta.height ? MAX_TEX : undefined, height: meta.height > meta.width ? MAX_TEX : undefined });
+  const data = await img.removeAlpha().jpeg({ quality: 85, mozjpeg: true }).toBuffer();
+  const t = out.createTexture(tex.getName()).setImage(new Uint8Array(data)).setMimeType('image/jpeg');
+  texCache.set(tex, t);
+  return t;
+}
+let tris = 0;
+for (const [i, m] of merged.entries()) {
+  const mat = out.createMaterial(`arena_${i}`).setBaseColorFactor(m.factor).setDoubleSided(m.double).setMetallicFactor(0).setRoughnessFactor(1);
+  if (m.useUV) mat.setBaseColorTexture(await jpg(m.tex));
+  const prim = out.createPrimitive()
+    .setAttribute('POSITION', out.createAccessor().setType('VEC3').setArray(m.pos).setBuffer(buf))
+    .setAttribute('NORMAL', out.createAccessor().setType('VEC3').setArray(m.nor).setBuffer(buf))
+    .setAttribute('COLOR_0', out.createAccessor().setType('VEC3').setArray(Uint8Array.from(m.col, (v) => Math.round(Math.min(1, v) * 255))).setNormalized(true).setBuffer(buf))
+    .setIndices(out.createAccessor().setType('SCALAR').setArray(m.pos.length / 3 > 65535 ? m.idx : Uint16Array.from(m.idx)).setBuffer(buf))
+    .setMaterial(mat);
+  if (m.uv) prim.setAttribute('TEXCOORD_0', out.createAccessor().setType('VEC2').setArray(m.uv).setBuffer(buf));
+  const name = m.names.some((n) => /^Floor\.002_/.test(n)) ? 'suelo' : `pieza_${i}`;
+  scene.addChild(out.createNode(name).setMesh(out.createMesh(name).addPrimitive(prim)));
+  tris += m.idx.length / 3;
+}
+await io.write(OUT, out);
+console.log(`${OUT}: ${tris} triángulos, ${merged.length} piezas, ${texCache.size} imágenes, ${Math.round(fs.statSync(OUT).size / 1024)} KB`);
+
+// ---------- Medidas para el juego ----------
+const centerOf = (re) => pieces.filter((p) => re.test(p.name)).map((p) => { const b = box(p); return { x: +((b.mn[0] + b.mx[0]) / 2).toFixed(2), z: +((b.mn[2] + b.mx[2]) / 2).toFixed(2), r: +(Math.max(b.mx[0] - b.mn[0], b.mx[2] - b.mn[2]) / 2).toFixed(2), alto: +(b.mx[1] - b.mn[1]).toFixed(2) }; });
+const boxOf = (re) => pieces.filter((p) => re.test(p.name)).map((p) => { const b = box(p); return { name: p.name, mn: b.mn.map((v) => +v.toFixed(2)), mx: b.mx.map((v) => +v.toFixed(2)) }; });
+console.log('MEDIDAS', JSON.stringify({
+  escala: ESCALA, medio: { x: +half.x.toFixed(2), z: +half.z.toFixed(2) },
+  postesCadenas: centerOf(/^ArenaTowerChained\.00[1357]_/),
+  columnas: centerOf(/^ArenaTower\.0/),
+  tuneles: boxOf(/^TunnelSide|^FrontEntrance\.003_|^FrontEntrance_/),
+}, null, 1));

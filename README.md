@@ -38,7 +38,7 @@ Tomas: 1 · negro con «GEONOSIS» (viento y disparos lejanos) · 2 · desde la 
 
 ## Arena de Geonosis
 
-Al superar la ronda 7 el combate pasa a la arena (fundido a negro): entras por la puerta sur con la vida y las granadas repuestas y los droides entran por las puertas norte, este y oeste (a veces, por sorpresa, solo por una o dos). En el modo de pruebas, «EMPEZAR EN LA ARENA».
+Al superar la ronda 7 el combate pasa a la arena (fundido a negro): entras por la puerta sur con la vida y las granadas repuestas y los droides entran por las puertas norte, este y oeste (a veces, por sorpresa, solo por una o dos). En el modo de pruebas, «EMPEZAR EN LA ARENA», y en «Arena» se elige entre la de siempre y la **nueva en prueba** (modelo «Geonosis Arena» de StrangeUsernames1, CC-BY 4.0; se descarga la primera vez que se usa).
 
 ## Controles
 

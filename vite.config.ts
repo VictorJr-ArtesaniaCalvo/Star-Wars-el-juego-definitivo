@@ -26,12 +26,18 @@ export default defineConfig({
           // personajes que se descargan solo cuando hacen falta (Guardia, Wolffe, 104.ª: 11–18 MB cada uno): no se bajan todos al
           // instalar; se guardan la primera vez que se usan (abajo, «personajes»)
           'models/guard*.glb', 'models/wolffe*.glb', 'models/wolfpack*.glb',
+          // arena nueva en prueba (17 MB): solo se descarga si se elige en el menú de pruebas
+          'models/arena-geonosis*.glb',
         ],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [{
           urlPattern: /\/models\/(guard|wolffe|wolfpack)(\.ktx2)?\.glb$/,
           handler: 'CacheFirst',
           options: { cacheName: 'personajes', expiration: { maxEntries: 8 } },
+        }, {
+          urlPattern: /\/models\/arena-geonosis(\.ktx2)?\.glb$/,
+          handler: 'CacheFirst',
+          options: { cacheName: 'arena-nueva', expiration: { maxEntries: 2 } },
         }],
       },
       manifest: {

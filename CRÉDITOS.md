@@ -106,6 +106,15 @@ de [A308 Digital](https://sketchfab.com/A308), con licencia
 Modelo aportado por el autor del proyecto. Cambios (herramienta `tools/convert-ship.mjs`): simplificado de ~78.500 a ~12.300 triángulos, texturas de color reducidas
 a 512 px (las de brillo a 256 px), sin las de relieve ni metal/rugosidad, y en el juego reducida de tamaño (×0,19) para verse lejos en el cielo de la primera fase.
 
+**Arena de Geonosis (arena nueva, en prueba)** (`public/models/arena-geonosis.glb`): este trabajo se basa en
+«[Geonosis Arena](https://sketchfab.com/3d-models/geonosis-arena-797d475ee192467399c0ee6ee15b41ed)»
+de [StrangeUsernames1](https://sketchfab.com/StrangeUsernames1), con licencia
+[CC-BY 4.0](http://creativecommons.org/licenses/by/4.0/) (hay que citar al autor; se permite el uso comercial; ver `public/models/LICENCIA-ARENA.txt`).
+Modelo aportado por el autor del proyecto. Cambios (herramienta `tools/convert-arena.mjs`): sin los objetos sueltos (casco de Jango Fett, una Jedi caída, un carro,
+ganchos con carne), sin una lona que flotaba y sin las marcas del suelo que habían perdido su transparencia; colocado a escala ×1,15, con el suelo de juego plano,
+las piezas juntadas (de 141 a 39), la luz del sol y el oscurecido de huecos pintados en cada vértice y las texturas en JPG (como mucho de 1024 px).
+En el juego, un pasillo oscuro detrás de los arcos del muro (en el modelo no había nada detrás).
+
 **Droideka** (`public/models/droideka.bin`): este trabajo se basa en
 «[Droideka](https://sketchfab.com/3d-models/droideka-42b2a42130f94d73a29eda6ecfdce98f)»
 de [PokCat](https://sketchfab.com/PokCat), con licencia

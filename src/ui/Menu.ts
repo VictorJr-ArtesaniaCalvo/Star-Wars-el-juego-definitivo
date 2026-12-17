@@ -115,6 +115,7 @@ export class Menu {
     this.bindToggle('#squadGuideOpt', 'v', () => settings.data.showSquadGuides, (v) => settings.set({ showSquadGuides: v }));
     this.bindToggle('#allyInvOpt', 'v', () => settings.data.alliesInvincible, (v) => settings.set({ alliesInvincible: v }));
     this.bindToggle('#allyTargetOpt', 'v', () => settings.data.showAllyTargets, (v) => settings.set({ showAllyTargets: v }));
+    this.bindToggle('#arenaModelOpt', 'v', () => settings.data.arenaModel, (v) => settings.set({ arenaModel: v }));
     this.bindToggle('#statsOpt', 'v', () => settings.data.showStats, (v) => settings.set({ showStats: v }));
 
     // Menú oculto: 5 toques seguidos sobre el título (el de la sala de mando o el de la pausa).

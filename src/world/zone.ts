@@ -20,8 +20,9 @@ export function setZone(z: ZoneName, obstacles: Obstacle[] = []) {
 /** Coberturas de la zona actual (los droides las usan para avanzar a cubierto). */
 export const zoneObstacles = (): Obstacle[] => (zone === 'arena' ? arenaObstacles : OBSTACLES);
 
-/** Largo de los túneles de las puertas de la arena (por donde salen los droides). */
-export const TUNNEL_DEPTH = 16;
+/** Largo de los túneles de las puertas de la arena (por donde salen los droides). En la arena nueva, el pasillo de detrás de los arcos. */
+export let TUNNEL_DEPTH = 16;
+export function setTunnelDepth(d: number) { TUNNEL_DEPTH = d; }
 
 /** ¿Está el punto dentro del túnel de alguna puerta de la arena? (`margin`: metros de separación con las paredes). */
 function inTunnel(x: number, z: number, margin: number) {

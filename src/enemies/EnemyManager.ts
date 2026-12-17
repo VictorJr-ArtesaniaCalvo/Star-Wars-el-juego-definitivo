@@ -3,7 +3,7 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { EnemyKind, GameState } from '../sim/types';
 import type { Effects } from '../weapons/Effects';
 import type { Obstacle } from '../world/rocks';
-import { groundHeight, walkable } from '../world/zone';
+import { groundHeight, TUNNEL_DEPTH, walkable } from '../world/zone';
 import { DOOR, type Door } from '../world/arena/layout';
 import { Droid, KINDS } from './Droid';
 import { resetYukaObstacles, type BrainContext, type BrainParams } from './DroidBrain';
@@ -160,7 +160,8 @@ export class EnemyManager {
     const T = this.ctx.player();
     if (Math.hypot(T.x - door.x, T.z - door.z) < 9) return null;
     const [ox, oz] = door.out;
-    const x = door.x + ox * 9, z = door.z + oz * 9;
+    const back = Math.min(9, TUNNEL_DEPTH * 0.6); // en la arena nueva el pasillo de detrás de los arcos es más corto
+    const x = door.x + ox * back, z = door.z + oz * back;
     const heading = Math.atan2(ox, oz); // mirando hacia la arena (−out)
     return this.placeSquad(size, params, x, z, heading, { x: door.x - ox * 5, z: door.z - oz * 5 });
   }
@@ -206,7 +207,7 @@ export class EnemyManager {
     if (Math.hypot(T.x - mouthX, T.z - mouthZ) < 9) return null;
     let x = 0, z = 0;
     for (let i = 0; i < 16; i++) {
-      const s = 5 + Math.random() * 8, lat = (Math.random() * 2 - 1) * (DOOR.width / 2 - 1.2);
+      const s = (5 + Math.random() * 8) * Math.min(1, TUNNEL_DEPTH / 16), lat = (Math.random() * 2 - 1) * (DOOR.width / 2 - 1.2);
       x = door.x + door.out[0] * s - door.out[1] * lat;
       z = door.z + door.out[1] * s + door.out[0] * lat;
       if (this.free(x, z)) break;
