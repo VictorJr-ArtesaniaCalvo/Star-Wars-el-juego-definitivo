@@ -44,6 +44,22 @@ export const MODEL_COLUMNS = [
 ].map((p) => ({ ...p, r: 0.93, h: 11.56 }));
 
 /**
+ * Coberturas de la arena nueva (2026-12-18, Víctor): las rocas caídas y restos de chapa de la arena de siempre (mismas piezas, mismos
+ * cuerpos sólidos), en 8 sitios repartidos alrededor del centro, que queda abierto, y sin tapar las salidas de los droides ni tu
+ * entrada. `rot` = giro en radianes. Para moverlas, quitarlas o añadir más, basta con cambiar esta lista.
+ */
+export const MODEL_COVERS: Array<{ kind: 'roca' | 'chapa'; x: number; z: number; rot: number }> = [
+  { kind: 'roca', x: -5, z: 7, rot: 0.4 }, // 1: delante a la izquierda de tu entrada
+  { kind: 'chapa', x: 19, z: 6, rot: -0.5 }, // 2: delante a la derecha (fuera del camino de los droidekas de la cinemática)
+  { kind: 'chapa', x: -14, z: 15, rot: 0.3 }, // 3: suroeste
+  { kind: 'roca', x: 20, z: 16, rot: 2.2 }, // 4: sureste
+  { kind: 'roca', x: -22, z: -9, rot: 1.1 }, // 8: oeste, al norte de la puerta
+  { kind: 'chapa', x: -22, z: 9, rot: -1.3 }, // 9: oeste, al sur de la puerta
+  { kind: 'roca', x: -10, z: -16, rot: 2.8 }, // 10: noroeste
+  { kind: 'chapa', x: 13, z: -17, rot: 0.9 }, // 11: noreste, junto a la puerta norte
+];
+
+/**
  * Los dos lados macizos del arco grande del sur (con sus torres), que entran 4 m en el suelo de juego: cuentan como «fuera»
  * (rectángulos x0, x1, z0, z1). El mapa de choques solo tiene la superficie: sin esto, un punto dentro del bloque parecería libre
  * (y ahí se colocaban los compañeros). Entre los dos queda el paso de la puerta (x 5,6 a 9,35).

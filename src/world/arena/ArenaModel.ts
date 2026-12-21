@@ -3,6 +3,8 @@ import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Obstacle } from '../rocks';
 import { loadGlb } from '../../core/gltf';
 import { DOORS } from './layout';
+import { addCoverBodies } from './ArenaWorld';
+import { buildModelCovers } from './modelCovers';
 import { MODEL_COLUMNS, MODEL_DOOR, MODEL_FLOOR, MODEL_POSTS, MODEL_SOUTH_GATE, MODEL_TUNNEL, MODEL_WALL, rectOutline, roundedRectDist } from './modelLayout';
 
 // ARENA NUEVA (PRUEBA): el modelo de Sketchfab en el juego, en vez de la arena hecha por código. Se elige en el menú de pruebas.
@@ -110,10 +112,16 @@ const doorCoords = (d: (typeof DOORS)[number], x: number, z: number) => ({
   lat: Math.abs(-(x - d.x) * d.out[1] + (z - d.z) * d.out[0]),
 });
 
-/** Cuerpos sólidos de la arena nueva y su lista de coberturas para los droides (postes y columnas). */
+/** Cuerpos sólidos de la arena nueva (y sus coberturas, que también se dibujan aquí) y su lista de coberturas para los droides. */
 export function addArenaModelPhysics(rapier: typeof RAPIER, physics: RAPIER.World): Obstacle[] {
   const fixed = (desc: RAPIER.ColliderDesc) => physics.createCollider(desc);
   const F = MODEL_FLOOR, D = MODEL_TUNNEL.depth;
+  // las coberturas (rocas y restos de chapa, `MODEL_COVERS`): se dibujan con la arena (una sola vez: para volver al cañón se recarga)
+  if (group && !group.getObjectByName('coberturas')) {
+    const covers = buildModelCovers();
+    group.add(covers.group);
+    triangles += covers.triangles;
+  }
   // suelo plano (dentro del muro el modelo ya es plano a la altura 0) y más allá
   fixed(rapier.ColliderDesc.cuboid(F.hx + D + 20, 0.5, F.hz + D + 20).setTranslation(0, -0.5, 0));
   // mapa de choques del modelo (ya viene sin los pasillos de salida de las puertas de los droides: lo quita el conversor)
@@ -144,8 +152,9 @@ export function addArenaModelPhysics(rapier: typeof RAPIER, physics: RAPIER.Worl
       fixed(rapier.ColliderDesc.cuboid(0.5, 5, D / 2 + 0.6).setTranslation(x, 5, z).setRotation(yawQuat(yaw)));
     }
   }
-  // coberturas para los droides (los cuerpos sólidos ya van en el mapa de choques)
-  const obstacles: Obstacle[] = [];
+  // coberturas: las rocas y chapas (sus cuerpos sólidos) y, para los droides, también los postes y las columnas (los cuerpos
+  // sólidos de estos ya van en el mapa de choques)
+  const obstacles: Obstacle[] = addCoverBodies(rapier, physics);
   for (const p of [...MODEL_POSTS, ...MODEL_COLUMNS]) {
     if (roundedRectDist(p.x, p.z) < -0.5) obstacles.push({ x: p.x, z: p.z, radius: p.r + 0.35, height: p.h });
   }

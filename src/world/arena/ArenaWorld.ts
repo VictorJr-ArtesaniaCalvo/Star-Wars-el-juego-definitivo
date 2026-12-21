@@ -101,6 +101,17 @@ export function addArenaPhysics(group: THREE.Group, rapier: typeof RAPIER, physi
   for (const p of PILLARS) fixed(rapier.ColliderDesc.cylinder(PILLAR.height / 2 + 0.3, PILLAR.radius * 1.1).setTranslation(p.x, PILLAR.height / 2, p.z));
 
   // coberturas (con la forma aproximada de lo que se dibuja) y su lista para los droides
+  const obstacles = addCoverBodies(rapier, physics);
+  for (const p of PILLARS) obstacles.push({ x: p.x, z: p.z, radius: 0.75, height: PILLAR.height });
+  return obstacles;
+}
+
+/**
+ * Cuerpos sólidos de las coberturas (rocas, restos de chapa y montón del surco: `COVERS`), con la forma aproximada de lo que se
+ * dibuja, y su lista para los droides. Lo usan las dos arenas (la de siempre y la nueva).
+ */
+export function addCoverBodies(rapier: typeof RAPIER, physics: RAPIER.World): Obstacle[] {
+  const fixed = (desc: RAPIER.ColliderDesc) => physics.createCollider(desc);
   const obstacles: Obstacle[] = [];
   const local = (c: { x: number; z: number; rot: number }, lx: number, lz: number) => {
     const co = Math.cos(c.rot), si = Math.sin(c.rot);
@@ -120,6 +131,5 @@ export function addArenaPhysics(group: THREE.Group, rapier: typeof RAPIER, physi
       obstacles.push({ x: c.x, z: c.z, radius: 2.4, height: 1.1 }); // el montón de arena ya es parte del suelo
     }
   }
-  for (const p of PILLARS) obstacles.push({ x: p.x, z: p.z, radius: 0.75, height: PILLAR.height });
   return obstacles;
 }

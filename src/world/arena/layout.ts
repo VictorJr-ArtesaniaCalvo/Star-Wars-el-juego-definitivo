@@ -2,7 +2,7 @@
 // Cambiando estos números cambia la arena entera (suelo, muro, gradas, puertas, coberturas).
 // Con la ARENA NUEVA de prueba (el modelo de Sketchfab, `modelLayout.ts`), `useModelLayout()` cambia la forma del suelo, las puertas
 // y dónde apareces; el resto del juego sigue preguntando aquí sin saber cuál es.
-import { MODEL_DOOR, MODEL_DOORS, MODEL_ENTRY, roundedRectDist } from './modelLayout';
+import { MODEL_COVERS, MODEL_DOOR, MODEL_DOORS, MODEL_ENTRY, roundedRectDist } from './modelLayout';
 
 /** Ronda en la que el combate pasa del cañón a la arena (al completar la 6; los droidekas salen por primera vez aquí, en la 7). */
 export const ARENA_ROUND = 7;
@@ -88,13 +88,13 @@ export const FURROW = { x0: 12, z0: -27, x1: -1.5, z1: -12.5, halfWidth: 1.8, de
 let modelLayout = false;
 export const usingModelLayout = () => modelLayout;
 
-/** Pasa a las medidas de la arena nueva (el modelo): suelo, puertas y dónde apareces. Sin vuelta atrás (para volver, se recarga). */
+/** Pasa a las medidas de la arena nueva (el modelo): suelo, puertas, coberturas y dónde apareces. Sin vuelta atrás (para volver, se recarga). */
 export function useModelLayout() {
   modelLayout = true;
   DOORS.splice(0, DOORS.length, ...MODEL_DOORS);
   Object.assign(DOOR, { width: MODEL_DOOR.walkWidth, height: MODEL_DOOR.height });
   Object.assign(ARENA_ENTRY, MODEL_ENTRY);
-  COVERS.length = 0;
+  COVERS.splice(0, COVERS.length, ...MODEL_COVERS);
   PILLARS.length = 0;
 }
 

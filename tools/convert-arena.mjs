@@ -7,7 +7,7 @@
 // Qué hace:
 //  1. Quita lo que sobra: objetos sueltos (casco de Jango Fett, una Jedi caída, un carro, ganchos con carne), una lona que flota a
 //     65 m de altura y las marcas de quemado y rejillas del suelo (salían como cuadrados negros: perdieron su transparencia).
-//  2. Coloca la arena como la nuestra: en metros (escala 1 = puertas de unos 7 m y postes de 4,5 m; --escala la agranda entera),
+//  2. Coloca la arena como la nuestra (y rellena de arena las dos esquinas del oeste, donde se veía un hoyo junto al muro): en metros (escala 1 = puertas de unos 7 m y postes de 4,5 m; --escala la agranda entera),
 //     norte = −z (la puerta grande queda al sur, por donde entras; el palco al este), el centro del suelo de juego en (0, 0) y el
 //     suelo a la altura 0 (y plano dentro del muro, para que pisar y la forma dibujada coincidan).
 //  3. Junta las piezas que comparten imagen y color (de 141 piezas a unas pocas decenas: el iPhone dibuja menos veces por imagen).
@@ -129,6 +129,85 @@ for (let i = 0; i < floorP.pos.length; i += 3) {
 }
 console.log(`escala ${ESCALA} · suelo de juego (dentro del muro) ${(half.x * 2).toFixed(1)} × ${(half.z * 2).toFixed(1)} m · ${flat} puntos del suelo aplanados (subían o bajaban hasta ${((ys[ys.length - 1] - ys[0])).toFixed(2)} m)`);
 
+// Esquinas del oeste: allí el suelo grande acaba en curva pero el muro hace esquina, y en medio se veía un hoyo (el terreno de
+// debajo, casi 3 m más bajo; Víctor). Se rellena con un abanico de triángulos del mismo suelo, desde la esquina (bajo el muro) hasta
+// su borde, 1 cm por debajo (así, donde ya hay suelo, manda el de siempre), con la textura continuada; y lo de debajo se baja un poco.
+const ESQUINAS_RELLENO = [[-1, 1], [-1, -1]];
+let relleno = 0;
+{
+  const P = floorP;
+  // vértices del borde del suelo (aristas que usa un solo triángulo; los repetidos por las costuras se juntan por posición)
+  const id = new Map(), vid = (i) => { const k = [0, 1, 2].map((j) => P.pos[i * 3 + j].toFixed(3)).join(','); if (!id.has(k)) id.set(k, i); return id.get(k); };
+  const cnt = new Map();
+  for (let k = 0; k < P.idx.length; k += 3) for (let e = 0; e < 3; e++) {
+    const a = vid(P.idx[k + e]), b = vid(P.idx[k + (e + 1) % 3]);
+    const kk = a < b ? a + ',' + b : b + ',' + a;
+    cnt.set(kk, (cnt.get(kk) || 0) + 1);
+  }
+  const border = new Set();
+  for (const [kk, n] of cnt) if (n === 1) for (const v of kk.split(',')) border.add(+v);
+  const pos = [...P.pos], nor = [...P.nor], uv = [...P.uv], idx = [...P.idx];
+  for (const [sx, sz] of ESQUINAS_RELLENO) {
+    const C = [sx * (half.x + 0.3), sz * (half.z + 0.3)];
+    const inCorner = (x, z) => sx * x > half.x - 12 && sz * z > half.z - 16;
+    const pts = [...border].filter((i) => inCorner(P.pos[i * 3], P.pos[i * 3 + 2]))
+      .map((i) => [P.pos[i * 3], P.pos[i * 3 + 2]])
+      .sort((a, b) => Math.atan2(a[1] - C[1], a[0] - C[0]) - Math.atan2(b[1] - C[1], b[0] - C[0]));
+    // textura: la que tiene el suelo de alrededor, continuada (ajuste lineal de (x, z) a (u, v) con los puntos cercanos)
+    const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], Bu = [0, 0, 0], Bv = [0, 0, 0];
+    for (let i = 0; i < P.pos.length / 3; i++) {
+      const x = P.pos[i * 3], z = P.pos[i * 3 + 2];
+      if (Math.hypot(x - C[0], z - C[1]) > 16) continue;
+      const r = [x, z, 1];
+      for (let a = 0; a < 3; a++) { for (let b = 0; b < 3; b++) A[a][b] += r[a] * r[b]; Bu[a] += r[a] * P.uv[i * 2]; Bv[a] += r[a] * P.uv[i * 2 + 1]; }
+    }
+    const solve = (M, y) => { // Cramer 3×3
+      const d = (m) => m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+      const D = d(M);
+      return [0, 1, 2].map((c) => d(M.map((row, r) => row.map((v, k) => (k === c ? y[r] : v)))) / D);
+    };
+    const cu = solve(A, Bu), cv = solve(A, Bv);
+    const base = pos.length / 3;
+    for (const [x, z] of [C, ...pts]) {
+      pos.push(x, -0.01, z); nor.push(0, 1, 0);
+      uv.push(cu[0] * x + cu[1] * z + cu[2], cv[0] * x + cv[1] * z + cv[2]);
+    }
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = base + 1 + k, b = base + 2 + k;
+      // que miren hacia arriba
+      const [ax, az] = pts[k], [bx, bz] = pts[k + 1];
+      const up = (ax - C[0]) * (bz - C[1]) - (az - C[1]) * (bx - C[0]) < 0;
+      idx.push(base, up ? a : b, up ? b : a);
+      relleno++;
+    }
+    // el terreno de debajo (el del hoyo): que no asome por encima del relleno
+    for (const q of pieces) {
+      if (q === P || !/^Floor/.test(q.name)) continue;
+      for (let i = 0; i < q.pos.length; i += 3) {
+        const x = q.pos[i], z = q.pos[i + 2];
+        if (inCorner(x, z) && Math.abs(x) < half.x + 0.6 && Math.abs(z) < half.z + 0.6 && q.pos[i + 1] > -0.05) q.pos[i + 1] = -0.05;
+      }
+    }
+  }
+  P.pos = Float32Array.from(pos); P.nor = Float32Array.from(nor); P.uv = Float32Array.from(uv); P.idx = Uint32Array.from(idx);
+}
+console.log(`esquinas del oeste rellenadas: ${relleno} triángulos de suelo`);
+if (opt.borde) {
+  // borde del suelo grande (aristas que usa un solo triángulo) en una caja [x0,x1,z0,z1] (para ver los huecos de las esquinas)
+  const [x0, x1, z0, z1] = JSON.parse(opt.borde);
+  for (const P of pieces.filter((q) => /^Floor/.test(q.name))) {
+    const cnt = new Map();
+    const key = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
+    // los vértices repetidos (costuras de la textura) se juntan por posición
+    const id = new Map(), vid = (i) => { const k = [0, 1, 2].map((j) => P.pos[i * 3 + j].toFixed(3)).join(','); if (!id.has(k)) id.set(k, i); return id.get(k); };
+    for (let k = 0; k < P.idx.length; k += 3) for (let e = 0; e < 3; e++) { const a = vid(P.idx[k + e]), b = vid(P.idx[k + (e + 1) % 3]); const kk = key(a, b); cnt.set(kk, (cnt.get(kk) || 0) + 1); }
+    const pts = new Set();
+    for (const [kk, n] of cnt) if (n === 1) for (const v of kk.split(',')) pts.add(+v);
+    const out = [...pts].map((i) => [P.pos[i * 3], P.pos[i * 3 + 1], P.pos[i * 3 + 2]]).filter(([x, , z]) => x > x0 && x < x1 && z > z0 && z < z1);
+    if (out.length) console.log('BORDE', P.name, JSON.stringify(out.map((v) => v.map((n) => +n.toFixed(2)))));
+  }
+  process.exit(0);
+}
 if (opt.sondas) {
   // qué piezas tienen triángulos dentro de cada caja [x0,x1,y0,y1,z0,z1] (para encontrar rejas y puertas de los arcos)
   for (const [name, bx] of Object.entries(JSON.parse(opt.sondas))) {
